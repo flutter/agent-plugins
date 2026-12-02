@@ -107,10 +107,10 @@
     1. Defining Widget Previews:
     *   To preview a widget, use the `@Preview` annotation defined in `package:flutter/widget_previews.dart`.
     *   This annotation can be applied to top-level functions that return a `Widget` or `WidgetBuilder`, static methods within a class that return a `Widget` or `WidgetBuilder`, or public `Widget` constructors and factories with no required arguments.
-    *   A basic example involves importing `package:flutter/widget_previews.dart` and `package:flutter/material.dart`, then defining a function annotated with `@Preview` that returns a `Widget`, such as a `Text` widget. For instance:
+    *   A basic example involves importing `package:flutter/widget_previews.dart` and `package:flutter/widgets.dart` (or `package:material_ui/material_ui.dart` / `package:cupertino_ui/cupertino_ui.dart` when previewing design widgets), then defining a function annotated with `@Preview` that returns a `Widget`, such as a `Text` widget. For instance:
         ```dart
         import 'package:flutter/widget_previews.dart';
-        import 'package:flutter/material.dart';
+        import 'package:flutter/widgets.dart';
 
         @Preview(name: 'My Sample Text')
         Widget mySampleText() {
@@ -234,11 +234,11 @@
     1.  **Create a new Flutter application**:
         *   Use the command `flutter create <app-name>`. For example, `flutter create deeplink_cookbook`.
 
-    2.  **Add the `go_router` package as a dependency**:
-        *   Run `flutter pub add go_router`. The Flutter team maintains the `go_router` package, which offers a simple API for complex routing scenarios.
+    2.  **Add the `go_router` and `material_ui` packages as dependencies**:
+        *   Run `flutter pub add go_router material_ui`. The Flutter team maintains the `go_router` package, which offers a simple API for complex routing scenarios.
 
     3.  **Configure `MaterialApp.router` with a `GoRouter` object**:
-        *   In your `main.dart` file, import `package:go_router/go_router.dart'` and `package:flutter/material.dart'`.
+        *   In your `main.dart` file, import `package:go_router/go_router.dart` and `package:material_ui/material_ui.dart`.
         *   Create a `GoRouter` object that defines your application's routes. This object will handle routing, including paths like '/' and '/details'.
         *   Set up your `main` function to run `MaterialApp.router` and provide it with the `routerConfig` property, which should be your `GoRouter` object.
         *   For example, you can define routes within the `GoRouter` object using `GoRoute` for different paths and their corresponding builders.
@@ -352,18 +352,14 @@
         *   This file can be used to specify options like `synthetic-package: false` to generate localized messages directly into source files instead of a synthetic package. You can also specify `arb-dir` or `output-dir` in this file.
 
     4.  **Configure `MaterialApp` or `CupertinoApp`**:
-        *   Import the `flutter_localizations` library.
-        *   Specify `localizationsDelegates` and `supportedLocales` for your `MaterialApp` or `CupertinoApp`. For example:
+        *   Import `package:material_ui/material_ui.dart` (for `MaterialApp`) or `package:cupertino_ui/cupertino_ui.dart` (for `CupertinoApp`), rather than importing Material or Cupertino delegates from `flutter_localizations`.
+        *   Specify `localizationsDelegates` and `supportedLocales` for your `MaterialApp` or `CupertinoApp` using `GlobalMaterialLocalizations.delegates` or `GlobalCupertinoLocalizations.delegates`. For example:
             ```dart
-            import 'package:flutter_localizations/flutter_localizations.dart';
+            import 'package:material_ui/material_ui.dart';
             // ...
             return const MaterialApp(
             title: 'Localizations Sample App',
-            localizationsDelegates: [
-                GlobalMaterialLocalizations.delegate,
-                GlobalWidgetsLocalizations.delegate,
-                GlobalCupertinoLocalizations.delegate,
-            ],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
             supportedLocales: [
                 Locale('en'), // English
                 Locale('es'), // Spanish
