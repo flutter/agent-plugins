@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
 import '../models/skill_params.dart';
+import '../services/companion_file_checker.dart';
 import '../services/gemini_service.dart';
 import '../services/resource_fetcher_service.dart';
 import 'base_skill_command.dart';
@@ -170,6 +171,48 @@ class ValidateSkillCommand extends BaseSkillCommand {
           }
         }
       }
+      final rawFiles = item['files'];
+      if (rawFiles != null) {
+        if (rawFiles is! List) {
+          logger.severe('Skill "$name" field "files" must be a list.');
+          isValid = false;
+        } else {
+          final seenPaths = <String>{};
+          for (var j = 0; j < rawFiles.length; j++) {
+            final entry = rawFiles[j];
+            if (entry is! Map) {
+              logger.severe('Skill "$name" files[$j] must be a map.');
+              isValid = false;
+              continue;
+            }
+            final rawPath = entry['path'];
+            if (rawPath is! String || rawPath.trim().isEmpty) {
+              logger.severe(
+                'Skill "$name" files[$j] is missing required non-empty string field "path".',
+              );
+              isValid = false;
+            } else if (!isValidCompanionFilePath(rawPath)) {
+              logger.severe(
+                'Skill "$name" files[$j] path "$rawPath" must be a relative POSIX path inside the skill directory.',
+              );
+              isValid = false;
+            } else if (!seenPaths.add(p.posix.normalize(rawPath))) {
+              logger.severe(
+                'Skill "$name" files[$j] duplicates companion file path "$rawPath".',
+              );
+              isValid = false;
+            }
+            final rawFileDescription = entry['description'];
+            if (rawFileDescription is! String ||
+                rawFileDescription.trim().isEmpty) {
+              logger.severe(
+                'Skill "$name" files[$j] is missing required non-empty string field "description".',
+              );
+              isValid = false;
+            }
+          }
+        }
+      }
     }
 
     return isValid;
@@ -238,6 +281,15 @@ class ValidateSkillCommand extends BaseSkillCommand {
         );
       }
 
+      final linkIssues = checkCompanionFiles(
+        skillMarkdown: existingSkillFileContent,
+        skillDir: existingSkillFile.parent,
+        companionFiles: skill.files,
+      );
+      for (final issue in linkIssues) {
+        logger.severe('  Validation Failed: $issue');
+      }
+
       // Extract metadata from existing content
       final generationDate =
           RegExp(
@@ -275,6 +327,7 @@ class ValidateSkillCommand extends BaseSkillCommand {
         generationDate,
         modelName,
         existingSkillFileContent,
+        companionFiles: skill.files,
         thinkingBudget: thinkingBudget,
       );
 

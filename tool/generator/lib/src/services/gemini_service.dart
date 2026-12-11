@@ -10,6 +10,7 @@ import 'package:logging/logging.dart';
 import 'package:meta/meta.dart';
 import 'package:retry/retry.dart';
 
+import '../models/skill_params.dart';
 import 'prompts.dart';
 import 'skill_instructions.dart';
 
@@ -98,11 +99,16 @@ class GeminiService {
     String skillName,
     String description, {
     String? instructions,
+    List<SkillFile> companionFiles = const [],
     int thinkingBudget = defaultThinkingBudget,
   }) async {
     final service = GenerativeService(client: _client);
     final lastModified = io.HttpDate.format(DateTime.now());
-    final prompt = Prompts.createSkillPrompt(rawMarkdown, instructions);
+    final prompt = Prompts.createSkillPrompt(
+      rawMarkdown,
+      instructions,
+      companionFiles: companionFiles,
+    );
 
     final request = _createRequest(
       prompt,
@@ -157,6 +163,7 @@ metadata:
     String skillName,
     String description, {
     String? instructions,
+    List<SkillFile> companionFiles = const [],
     int thinkingBudget = defaultThinkingBudget,
   }) async {
     final service = GenerativeService(client: _client);
@@ -165,6 +172,7 @@ metadata:
       existingContent,
       rawMarkdown,
       instructions,
+      companionFiles: companionFiles,
     );
 
     final request = _createRequest(
@@ -221,6 +229,7 @@ metadata:
     String generationDate,
     String modelName,
     String currentSkillContent, {
+    List<SkillFile> companionFiles = const [],
     int thinkingBudget = defaultThinkingBudget,
   }) async {
     final service = GenerativeService(client: _client);
@@ -230,6 +239,7 @@ metadata:
       generationDate,
       modelName,
       currentSkillContent,
+      companionFiles: companionFiles,
     );
 
     final request = _createRequest(

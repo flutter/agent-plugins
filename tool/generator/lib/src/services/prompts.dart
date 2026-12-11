@@ -4,16 +4,35 @@
 
 // ignore_for_file: avoid_classes_with_only_static_members
 
+import '../models/skill_params.dart';
+
 /// Manages prompts used by the GeminiService.
 class Prompts {
+  /// Formats declared companion files into a prompt section.
+  static String _formatCompanionFiles(List<SkillFile> companionFiles) {
+    if (companionFiles.isEmpty) return '';
+    final entries = companionFiles
+        .map((file) => '- `${file.path}`: ${file.description}')
+        .join('\n');
+    return '''
+Companion Files (already present in the skill directory):
+$entries
+Link to each companion file using a relative Markdown link where relevant, and tell the agent when to read it. Do not link to any local file not listed above.
+''';
+  }
+
   /// Creates the prompt for generating a new skill.
-  static String createSkillPrompt(String markdown, String? instructions) {
+  static String createSkillPrompt(
+    String markdown,
+    String? instructions, {
+    List<SkillFile> companionFiles = const [],
+  }) {
+    final companionSection = _formatCompanionFiles(companionFiles);
     return '''
 Rewrite the following technical documentation into a high-quality "SKILL.md" file.
 Synthesize the essential procedures into a concise, focused document strictly under 500 lines and between 1,500 and 3,500 tokens (never exceed 5,000 tokens). Omit basic introductory concepts that competent AI agents already know.
 
-${instructions != null && instructions.isNotEmpty ? 'Special Instructions: $instructions' : ''}
-
+${instructions != null && instructions.isNotEmpty ? 'Special Instructions: $instructions\n' : ''}$companionSection
 Raw Content:
 $markdown
 ''';
@@ -23,14 +42,15 @@ $markdown
   static String updateSkillPrompt(
     String existingContent,
     String markdown,
-    String? instructions,
-  ) {
+    String? instructions, {
+    List<SkillFile> companionFiles = const [],
+  }) {
+    final companionSection = _formatCompanionFiles(companionFiles);
     return '''
 Update the following existing "SKILL.md" file using the provided new technical documentation.
 Carefully integrate the new information without losing valuable existing instructions or context, keeping the final output concise, high-density, and strictly under 500 lines.
 
-${instructions != null && instructions.isNotEmpty ? 'Special Instructions: $instructions' : ''}
-
+${instructions != null && instructions.isNotEmpty ? 'Special Instructions: $instructions\n' : ''}$companionSection
 Existing SKILL.md Content:
 $existingContent
 
@@ -45,8 +65,10 @@ $markdown
     String instructions,
     String generationDate,
     String modelName,
-    String currentSkillContent,
-  ) {
+    String currentSkillContent, {
+    List<SkillFile> companionFiles = const [],
+  }) {
+    final companionSection = _formatCompanionFiles(companionFiles);
     return '''
 Validate the following skill document against the provided source material and verify if it is valid.
 Focus on accuracy, structure, and completeness based on the Source Material and the system instructions.
@@ -56,7 +78,7 @@ Context:
 - The current evaluation is using model: $modelName
 - The instructions used to generate the skill were:
 $instructions
-
+${companionSection.isNotEmpty ? '\n$companionSection' : ''}
 Source Material:
 $markdown
 

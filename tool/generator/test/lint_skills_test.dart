@@ -7,8 +7,11 @@ import 'dart:io';
 
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
+import 'package:skills/src/models/skill_params.dart';
+import 'package:skills/src/services/companion_file_checker.dart';
 import 'package:skills_lint/skills_lint.dart';
 import 'package:test/test.dart';
+import 'package:yaml/yaml.dart';
 
 const String _expectedSkillsShSchema =
     'https://skills.sh/schemas/skills.sh.schema.json';
@@ -125,6 +128,34 @@ void main() {
     ).allMatches(readmeFile.readAsStringSync());
     final readmeSkills = readmeMatches.map((m) => m.group(1)!).toSet();
     expect(readmeSkills, equals(actualFlutterSkills));
+
+    // 5. Verify relative links in each SKILL.md resolve inside the skill
+    // directory, and that every companion file declared in
+    // resources/flutter_skills.yaml exists and is linked.
+    final configFile = File(
+      p.join(repoRoot.path, 'resources', 'flutter_skills.yaml'),
+    );
+    expect(configFile.existsSync(), isTrue);
+    final yamlList = loadYaml(configFile.readAsStringSync()) as YamlList;
+    for (final entry in yamlList) {
+      final skill = SkillParams.fromJson(
+        jsonDecode(jsonEncode(entry)) as Map<String, dynamic>,
+      );
+      final skillDir = Directory(p.join(skillsDir.path, skill.name));
+      final skillFile = File(p.join(skillDir.path, 'SKILL.md'));
+      if (!skillFile.existsSync()) continue;
+      final issues = checkCompanionFiles(
+        skillMarkdown: skillFile.readAsStringSync(),
+        skillDir: skillDir,
+        companionFiles: skill.files,
+      );
+      expect(
+        issues,
+        isEmpty,
+        reason:
+            'Companion file checks failed for ${skill.name}:\n${issues.join('\n')}',
+      );
+    }
   });
 
   test('Run skills linter', () async {
