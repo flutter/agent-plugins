@@ -3,7 +3,7 @@ name: flutter-setup-localization
 description: Add `flutter_localizations` and `intl` dependencies, enable "generate true" in `pubspec.yaml`, and create an `l10n.yaml` configuration file. Use when initializing localization support for a new Flutter project.
 metadata:
   model: models/gemini-3.1-pro-preview
-  last_modified: Thu, 10 Dec 2026 18:56:05 GMT
+  last_modified: Fri, 11 Dec 2026 18:18:18 GMT
 ---
 # Internationalizing Flutter Applications
 
@@ -15,24 +15,23 @@ metadata:
 - [Examples](#examples)
 
 ## Core Concepts
-Flutter handles internationalization (i18n) and localization (l10n) via the `flutter_localizations` and `intl` packages. The standard approach uses App Resource Bundle (`.arb`) files to define localized strings, which are then compiled into a generated `AppLocalizations` class for type-safe access within the widget tree. Generated localization files are written directly into your project's source tree.
+Flutter handles internationalization (i18n) and localization (l10n) via the `flutter_localizations` and `intl` packages. The standard approach uses App Resource Bundle (`.arb`) files to define localized strings, which are then compiled into a generated `AppLocalizations` class for type-safe access within the widget tree. Generated localization files are written directly into your project's source tree (defaulting to `lib/l10n`).
 
 ## Setup Workflow
 
 Copy and track this checklist when initializing internationalization in a Flutter project:
 
 - [ ] **Task Progress**
-  - [ ] 1. Add dependencies to `pubspec.yaml` and run `flutter pub get`.
-  - [ ] 2. Enable the `generate` flag in `pubspec.yaml`.
+  - [ ] 1. Add dependencies to `pubspec.yaml`.
+  - [ ] 2. Enable the `generate` flag.
   - [ ] 3. Create the `l10n.yaml` configuration file.
-  - [ ] 4. Configure `MaterialApp` or `CupertinoApp` with delegates and supported locales.
+  - [ ] 4. Configure `MaterialApp` or `CupertinoApp`.
 
 ### 1. Add Dependencies
 Add the required localization packages to the project. Execute the following commands in the terminal:
 ```bash
 flutter pub add flutter_localizations --sdk=flutter
 flutter pub add intl:any
-flutter pub get
 ```
 
 Verify your `pubspec.yaml` includes the following under `dependencies`:
@@ -44,6 +43,7 @@ dependencies:
     sdk: flutter
   intl: any
 ```
+Run `flutter pub get` in your terminal to install the dependencies.
 
 ### 2. Enable Code Generation
 Open `pubspec.yaml` and enable the `generate` flag within the `flutter` section to automate localization tasks:
@@ -55,7 +55,7 @@ flutter:
 ### 3. Create Configuration File
 Create a new file named `l10n.yaml` in the root directory of the Flutter project. Define the input directory, template file, and output file. 
 
-**CRITICAL:** Do not set `synthetic-package`. Flutter removed the synthetic `package:flutter_gen` package; enabling it breaks `flutter gen-l10n`. Generated files go to `output-dir` if set, otherwise `arb-dir` (defaults to `lib/l10n`).
+**CRITICAL:** Do not set `synthetic-package`. Flutter removed the synthetic `package:flutter_gen` package, so enabling it breaks `flutter gen-l10n`.
 
 ```yaml
 arb-dir: lib/l10n
@@ -64,26 +64,25 @@ output-localization-file: app_localizations.dart
 ```
 
 ### 4. Configure the App Entry Point
-Import the generated localizations directly from your project's source directory (e.g., `import 'l10n/app_localizations.dart';`). **Never** import from `package:flutter_gen/...`. Import the `flutter_localizations` library. Inject the delegates and supported locales into your `MaterialApp` or `CupertinoApp`.
+Import the generated localizations directly from your project's source directory (e.g., `lib/l10n`). Never import it from `package:flutter_gen/...`. Import the `flutter_localizations` library. Inject the delegates and supported locales into your `MaterialApp` or `CupertinoApp`.
 
 ```dart
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'l10n/app_localizations.dart'; // Import directly from source tree
+import 'l10n/app_localizations.dart'; // Import directly from the source tree
 
 // ... inside build method
-return const MaterialApp(
-  title: 'Localizations Sample App',
-  localizationsDelegates: [
+return MaterialApp(
+  localizationsDelegates: const [
     AppLocalizations.delegate,
     GlobalMaterialLocalizations.delegate,
     GlobalWidgetsLocalizations.delegate,
     GlobalCupertinoLocalizations.delegate,
   ],
-  supportedLocales: [
+  supportedLocales: const [
     Locale('en'), // English
     Locale('es'), // Spanish
   ],
-  home: MyHomePage(),
+  home: const MyHomePage(),
 );
 ```
 
@@ -186,7 +185,7 @@ use-escaping: true
 ### Complete Widget Implementation
 ```dart
 import 'package:flutter/material.dart';
-import 'l10n/app_localizations.dart'; // Direct source tree import
+import '../l10n/app_localizations.dart'; // Adjust relative path to your arb-dir
 
 class GreetingWidget extends StatelessWidget {
   final String userName;

@@ -359,18 +359,18 @@
             ```dart
             import 'package:flutter_localizations/flutter_localizations.dart';
             // ...
-            return const MaterialApp(
-            title: 'Localizations Sample App',
-            localizationsDelegates: [
+            return MaterialApp(
+              title: 'Localizations Sample App',
+              localizationsDelegates: const [
                 GlobalMaterialLocalizations.delegate,
                 GlobalWidgetsLocalizations.delegate,
                 GlobalCupertinoLocalizations.delegate,
-            ],
-            supportedLocales: [
+              ],
+              supportedLocales: const [
                 Locale('en'), // English
                 Locale('es'), // Spanish
-            ],
-            home: MyHomePage(),
+              ],
+              home: const MyHomePage(),
             );
             ```
         
