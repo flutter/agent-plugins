@@ -349,7 +349,9 @@
 
     3.  **Create an `l10n.yaml` configuration file**:
         *   Add a new YAML file named `l10n.yaml` to the root directory of your Flutter project.
-        *   This file can be used to specify options like `synthetic-package: false` to generate localized messages directly into source files instead of a synthetic package. You can also specify `arb-dir` or `output-dir` in this file.
+        *   Do not set `synthetic-package`. Flutter removed the synthetic `package:flutter_gen` package, so enabling it breaks `flutter gen-l10n`.
+        *   Generated localization files are written directly into your project's source tree. They go to `output-dir` if set, otherwise `arb-dir` (which defaults to `lib/l10n`).
+        *   Import the generated file from your project's source directory (for example, `import 'l10n/app_localizations.dart';`). Never import it from `package:flutter_gen/...`.
 
     4.  **Configure `MaterialApp` or `CupertinoApp`**:
         *   Import the `flutter_localizations` library.
@@ -357,18 +359,18 @@
             ```dart
             import 'package:flutter_localizations/flutter_localizations.dart';
             // ...
-            return const MaterialApp(
-            title: 'Localizations Sample App',
-            localizationsDelegates: [
+            return MaterialApp(
+              title: 'Localizations Sample App',
+              localizationsDelegates: const [
                 GlobalMaterialLocalizations.delegate,
                 GlobalWidgetsLocalizations.delegate,
                 GlobalCupertinoLocalizations.delegate,
-            ],
-            supportedLocales: [
+              ],
+              supportedLocales: const [
                 Locale('en'), // English
                 Locale('es'), // Spanish
-            ],
-            home: MyHomePage(),
+              ],
+              home: const MyHomePage(),
             );
             ```
         
