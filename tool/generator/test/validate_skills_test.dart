@@ -812,5 +812,91 @@ Content
       final valDir = Directory(p.join(validationDir.path, skillName));
       expect(valDir.existsSync(), isFalse);
     });
+
+    test(
+      'reports companion file issues and includes files in validation prompt',
+      () async {
+        const skillName = 'flutter-multi';
+        final skillDir = Directory(p.join(skillsDir.path, skillName))
+          ..createSync();
+        File(p.join(skillDir.path, 'SKILL.md')).writeAsStringSync('''
+---
+name: $skillName
+description: Multi-file skill
+---
+# Multi
+
+See [broken](examples/broken.dart).
+''');
+
+        final configFile = File(p.join(tempDir.path, 'flutter_skills.yaml'))
+          ..writeAsStringSync(
+            jsonEncode([
+              {
+                'name': skillName,
+                'description': 'Multi-file skill',
+                'resources': ['https://example.com/source'],
+                'files': [
+                  {
+                    'path': 'references/guide.md',
+                    'description': 'Detailed guide.',
+                  },
+                ],
+              },
+            ]),
+          );
+
+        final geminiRequests = <String>[];
+        final mockClient = MockClient((request) async {
+          if (request.url.toString() == 'https://example.com/source') {
+            return http.Response('<h1>Source</h1>', 200);
+          }
+          if (request.url.toString().contains('generativelanguage')) {
+            geminiRequests.add(request.body);
+            return http.Response(
+              jsonEncode({
+                'candidates': [
+                  {
+                    'content': {
+                      'parts': [
+                        {'text': 'Validation Report\nGrade: 90'},
+                      ],
+                    },
+                  },
+                ],
+              }),
+              200,
+            );
+          }
+          return http.Response('Not Found', 404);
+        });
+
+        runner = CommandRunner<void>('skills', 'Test runner')
+          ..addCommand(
+            ValidateSkillCommand(
+              environment: {'GEMINI_API_KEY': 'test-key'},
+              outputDir: skillsDir,
+              validationDir: validationDir,
+              httpClient: mockClient,
+            ),
+          );
+
+        await runner.run(['validate-skill', configFile.path]);
+
+        expect(geminiRequests.single, contains('references/guide.md'));
+        expect(
+          logs,
+          containsAll([
+            contains('Relative link "examples/broken.dart" does not exist'),
+            contains(
+              'Declared companion file "references/guide.md" does not exist',
+            ),
+            contains(
+              'Declared companion file "references/guide.md" is not linked',
+            ),
+          ]),
+        );
+      },
+    );
   });
 }

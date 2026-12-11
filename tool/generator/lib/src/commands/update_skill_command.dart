@@ -9,6 +9,7 @@ import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 
 import '../models/skill_params.dart';
+import '../services/companion_file_checker.dart';
 import '../services/gemini_service.dart';
 import '../services/resource_fetcher_service.dart';
 import 'base_skill_command.dart';
@@ -84,6 +85,7 @@ class UpdateSkillCommand extends BaseSkillCommand {
         skill.name,
         skill.description,
         instructions: skill.instructions,
+        companionFiles: skill.files,
         thinkingBudget: thinkingBudget,
       );
 
@@ -99,6 +101,15 @@ class UpdateSkillCommand extends BaseSkillCommand {
             '  Warning: Updated SKILL.md has $lineCount lines. '
             'The Agent Skills standard (https://agentskills.io) recommends keeping SKILL.md under 500 lines.',
           );
+        }
+
+        final linkIssues = checkCompanionFiles(
+          skillMarkdown: generatedContent,
+          skillDir: skillFile.parent,
+          companionFiles: skill.files,
+        );
+        for (final issue in linkIssues) {
+          logger.warning('  Warning: $issue');
         }
       } else {
         logger.severe('  Failed to update content for ${skill.name}');

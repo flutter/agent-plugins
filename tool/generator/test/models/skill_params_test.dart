@@ -18,20 +18,33 @@ void main() {
       expect(skill.description, 'Test Description');
       expect(skill.resources, ['http://example.com']);
       expect(skill.instructions, isNull);
+      expect(skill.files, isEmpty);
     });
 
-    test('fromJson parses correctly with instructions', () {
+    test('fromJson parses correctly with instructions and files', () {
       final json = {
         'name': 'test-skill',
         'description': 'Test Description',
         'instructions': 'Do not hallucinate.',
         'resources': ['http://example.com'],
+        'files': [
+          {'path': 'examples/sample.dart', 'description': 'Runnable sample.'},
+          {
+            'path': 'references/details.md',
+            'description': 'Detailed reference.',
+          },
+        ],
       };
       final skill = SkillParams.fromJson(json);
       expect(skill.name, 'test-skill');
       expect(skill.description, 'Test Description');
       expect(skill.resources, ['http://example.com']);
       expect(skill.instructions, 'Do not hallucinate.');
+      expect(skill.files, hasLength(2));
+      expect(skill.files[0].path, 'examples/sample.dart');
+      expect(skill.files[0].description, 'Runnable sample.');
+      expect(skill.files[1].path, 'references/details.md');
+      expect(skill.files[1].description, 'Detailed reference.');
     });
   });
 }
