@@ -98,11 +98,13 @@ List<String> checkCompanionFiles({
     final resolvedPath = p.canonicalize(
       p.joinAll([canonicalSkillDir, ...p.posix.split(target)]),
     );
-    if (!p.isWithin(canonicalSkillDir, resolvedPath)) {
+    if (resolvedPath != canonicalSkillDir &&
+        !p.isWithin(canonicalSkillDir, resolvedPath)) {
       issues.add('Relative link "$target" escapes the skill directory.');
       continue;
     }
-    if (!File(resolvedPath).existsSync()) {
+    if (!File(resolvedPath).existsSync() &&
+        !Directory(resolvedPath).existsSync()) {
       issues.add('Relative link "$target" does not exist in ${skillDir.path}.');
     }
   }

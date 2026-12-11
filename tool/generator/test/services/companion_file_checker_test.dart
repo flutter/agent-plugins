@@ -74,7 +74,8 @@ Inline code `[ignored](examples/inline.dart)` should be skipped.
         ..writeAsStringSync('void main() {}');
 
       final issues = checkCompanionFiles(
-        skillMarkdown: '# Demo\n\nSee [demo](examples/demo.dart).\n',
+        skillMarkdown:
+            '# Demo\n\nSee [demo](examples/demo.dart), [examples](examples/), and [root](.).\n',
         skillDir: tempDir,
         companionFiles: const [
           SkillFile(path: 'examples/demo.dart', description: 'Demo'),
