@@ -83,20 +83,62 @@ Some content
         expect(service.cleanContent(content), expected);
       });
 
-      test('strips possible frontmatter after some noise', () {
+      test('keeps a body with a table and no frontmatter', () {
         const content = '''
-Here is the content:
+# Title
+Intro
+
+| Option | Default |
+|---|---|
+| `arb-dir` | `lib/l10n` |
+
+## Examples
+End
+''';
+        expect(service.cleanContent(content), content);
+      });
+
+      test('strips frontmatter and keeps a body with a table', () {
+        const content = '''
 ---
 key: value
 ---
 # Title
-Some content
+
+| Option | Default |
+|---|---|
+| `arb-dir` | `lib/l10n` |
+
+## Examples
+End
 ''';
         const expected = '''
 # Title
-Some content
+
+| Option | Default |
+|---|---|
+| `arb-dir` | `lib/l10n` |
+
+## Examples
+End
 ''';
         expect(service.cleanContent(content), expected);
+      });
+
+      test('keeps a body with horizontal rules', () {
+        const content = '''
+# Title
+First section
+
+---
+
+Second section
+
+---
+
+Third section
+''';
+        expect(service.cleanContent(content), content);
       });
 
       test('preserves internal code blocks', () {
@@ -200,7 +242,7 @@ Some content
                 {
                   'content': {
                     'parts': [
-                      {'text': 'Markdown body'},
+                      {'text': '# Markdown body'},
                     ],
                   },
                 },
@@ -237,6 +279,39 @@ Some content
         );
         expect(result, isNot(contains('model: "models/test-model"')));
       });
+
+      test('rejects a generated body without a leading H1 heading', () async {
+        final mockClient = MockClient((request) async {
+          return http.Response(
+            jsonEncode({
+              'candidates': [
+                {
+                  'content': {
+                    'parts': [
+                      {'text': '|---|\n| option | default |'},
+                    ],
+                  },
+                },
+              ],
+            }),
+            200,
+          );
+        });
+
+        final serviceWithMock = GeminiService(
+          apiKey: 'test-api-key',
+          httpClient: mockClient,
+          model: 'models/test-model',
+        );
+
+        final result = await serviceWithMock.generateSkillContent(
+          'Raw Content',
+          'test-skill',
+          'Test description',
+        );
+
+        expect(result, isNull);
+      });
     });
 
     group('updateSkillContent front matter', () {
@@ -248,7 +323,7 @@ Some content
                 {
                   'content': {
                     'parts': [
-                      {'text': 'Markdown body'},
+                      {'text': '# Markdown body'},
                     ],
                   },
                 },
@@ -301,7 +376,7 @@ Some content
                   {
                     'content': {
                       'parts': [
-                        {'text': 'Generated content'},
+                        {'text': '# Generated content'},
                       ],
                     },
                   },
@@ -337,7 +412,7 @@ Some content
                   {
                     'content': {
                       'parts': [
-                        {'text': 'Generated content'},
+                        {'text': '# Generated content'},
                       ],
                     },
                   },
@@ -371,7 +446,7 @@ Some content
                 {
                   'content': {
                     'parts': [
-                      {'text': 'Generated content'},
+                      {'text': '# Generated content'},
                     ],
                   },
                 },

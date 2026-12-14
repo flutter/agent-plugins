@@ -64,7 +64,7 @@ void main() {
                 {
                   'content': {
                     'parts': [
-                      {'text': '---\nname: skill\n---\nContent'},
+                      {'text': '---\nname: skill\n---\n# Content'},
                     ],
                   },
                 },

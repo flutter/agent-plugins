@@ -66,7 +66,7 @@ void main() {
                 {
                   'content': {
                     'parts': [
-                      {'text': 'Updated Content with # Existing Content'},
+                      {'text': '# Updated Content with # Existing Content'},
                     ],
                   },
                 },
@@ -245,5 +245,61 @@ void main() {
       );
       expect(skillFile.readAsStringSync(), equals('Existing content'));
     });
+
+    test(
+      'does not overwrite SKILL.md when the updated body has no H1 heading',
+      () async {
+        final inputData = [
+          {
+            'name': 'guarded',
+            'description': 'Description',
+            'resources': ['https://example.com/source'],
+          },
+        ];
+        inputYamlFile.writeAsStringSync(jsonEncode(inputData));
+
+        final skillDir = Directory(p.join(tempDir.path, 'guarded'))
+          ..createSync();
+        final skillFile = File(p.join(skillDir.path, 'SKILL.md'))
+          ..writeAsStringSync('# Original Skill\n');
+
+        final mockClient = MockClient((request) async {
+          if (request.url.toString() == 'https://example.com/source') {
+            return http.Response('<html>New Content</html>', 200);
+          }
+          if (request.url.toString().contains('generativelanguage')) {
+            return http.Response(
+              jsonEncode({
+                'candidates': [
+                  {
+                    'content': {
+                      'parts': [
+                        {
+                          'text':
+                              'Here is the updated skill:\n---\nname: guarded\n---\n# Title',
+                        },
+                      ],
+                    },
+                  },
+                ],
+              }),
+              200,
+            );
+          }
+          return http.Response('Not Found', 404);
+        });
+
+        final command = UpdateSkillCommand(
+          environment: {'GEMINI_API_KEY': 'test-key'},
+          httpClient: mockClient,
+          outputDir: tempDir,
+        );
+        runner.addCommand(command);
+
+        await runner.run(['update-skill', inputYamlFile.path]);
+
+        expect(skillFile.readAsStringSync(), equals('# Original Skill\n'));
+      },
+    );
   });
 }

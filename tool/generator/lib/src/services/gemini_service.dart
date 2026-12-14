@@ -143,7 +143,15 @@ metadata:
 ---
 ''';
 
-      return frontmatter + (cleanContent(content) ?? '');
+      final cleaned = cleanContent(content);
+      if (cleaned == null || !_leadingTitle.hasMatch(cleaned)) {
+        _logger.severe(
+          'Generated content for $skillName does not start with an H1 heading.',
+        );
+        return null;
+      }
+
+      return frontmatter + cleaned;
     } on Object catch (e) {
       _logger.severe('Gemini generation failed: $e');
       return null;
@@ -206,7 +214,15 @@ metadata:
 ---
 ''';
 
-      return frontmatter + (cleanContent(content) ?? '');
+      final cleaned = cleanContent(content);
+      if (cleaned == null || !_leadingTitle.hasMatch(cleaned)) {
+        _logger.severe(
+          'Updated content for $skillName does not start with an H1 heading.',
+        );
+        return null;
+      }
+
+      return frontmatter + cleaned;
     } on Object catch (e) {
       _logger.severe('Gemini update failed: $e');
       return null;
@@ -281,24 +297,21 @@ metadata:
       cleaned = cleaned.replaceAll(RegExp(r'\n```\s*$'), '');
     }
 
-    final yamlStartIndex = cleaned.indexOf('---');
-    if (yamlStartIndex == 0) {
-      // Possible frontmatter, skip it
-      final end = cleaned.indexOf('---', 3);
-      if (end != -1) {
-        cleaned = cleaned.substring(end + 3).trim();
-      }
-    } else if (yamlStartIndex > 0) {
-      // Maybe noise before frontmatter, try to strip it if it looks like frontmatter
-      final end = cleaned.indexOf('---', yamlStartIndex + 3);
-      if (end != -1) {
-        cleaned = cleaned.substring(end + 3).trim();
-      }
-    }
+    // Only strip leading frontmatter so `---` in tables or horizontal rules
+    // stays intact.
+    cleaned = cleaned.replaceFirst(_leadingFrontmatter, '');
 
     // Ensure one trailing newline
     return '${cleaned.trim()}\n';
   }
+
+  /// Matches a leading YAML frontmatter block delimited by `---` lines.
+  static final RegExp _leadingFrontmatter = RegExp(
+    r'^\s*---[ \t]*\r?\n(?:[\s\S]*?\r?\n)?---[ \t]*(?:\r?\n|$)',
+  );
+
+  /// Matches a leading Markdown H1 heading (`# ...`).
+  static final RegExp _leadingTitle = RegExp(r'^#[ \t]+\S');
 
   GenerateContentRequest _createRequest(
     String prompt, {
