@@ -355,6 +355,7 @@
 
     4.  **Configure `MaterialApp` or `CupertinoApp`**:
         *   Import `package:material_ui/material_ui.dart` (for `MaterialApp`) or `package:cupertino_ui/cupertino_ui.dart` (for `CupertinoApp`), rather than importing Material or Cupertino delegates from `flutter_localizations`.
+        *   If importing `package:flutter_localizations/flutter_localizations.dart` alongside `material_ui` or `cupertino_ui`, use `show GlobalWidgetsLocalizations` to avoid an `ambiguous_import` conflict.
         *   Specify `localizationsDelegates` and `supportedLocales` for your `MaterialApp` or `CupertinoApp` using `GlobalMaterialLocalizations.delegates` or `GlobalCupertinoLocalizations.delegates`. For example:
             ```dart
             import 'package:material_ui/material_ui.dart';

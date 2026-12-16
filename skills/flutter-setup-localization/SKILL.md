@@ -64,7 +64,7 @@ output-localization-file: app_localizations.dart
 ```
 
 ### 4. Configure the App Entry Point
-Import the generated localizations directly from your project's source directory (e.g., `lib/l10n`). Never import it from `package:flutter_gen/...`. Import `package:material_ui/material_ui.dart` (or `package:cupertino_ui/cupertino_ui.dart` for a `CupertinoApp`) in your `main.dart`, and pass `GlobalMaterialLocalizations.delegates` (which bundles the Material, Cupertino, and Widgets delegates) or `GlobalCupertinoLocalizations.delegates` into `localizationsDelegates` rather than importing Material or Cupertino delegates from `flutter_localizations`.
+Import the generated localizations directly from your project's source directory (e.g., `lib/l10n`). Never import it from `package:flutter_gen/...`. Import `package:material_ui/material_ui.dart` (or `package:cupertino_ui/cupertino_ui.dart` for a `CupertinoApp`) in your `main.dart`, and pass `GlobalMaterialLocalizations.delegates` (which bundles the Material, Cupertino, and Widgets delegates) or `GlobalCupertinoLocalizations.delegates` into `localizationsDelegates` rather than importing Material or Cupertino delegates from `flutter_localizations`. If you also need `GlobalWidgetsLocalizations` directly alongside `material_ui` or `cupertino_ui`, use `import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;` to avoid an `ambiguous_import` conflict.
 
 ```dart
 import 'package:material_ui/material_ui.dart';
