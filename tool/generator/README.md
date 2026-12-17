@@ -149,7 +149,7 @@ The default configuration file is located at `resources/flutter_skills.yaml`. It
       description: Detailed constraint rules for custom RenderObjects.
 ```
 
-To add companion files, such as code snippets or additional Markdown instructions, make sure you create the `skills/<name>/` directory first and put the companion files there before you run the generator. During `generate-skill` and `update-skill`, the generator lists these files in the prompt so `SKILL.md` can link to them.
+To add companion files, such as code snippets or additional Markdown instructions, make sure you create the `skills/<name>/` directory first and put the companion files there before you run the generator. During `generate-skill`, `update-skill`, and `validate-skill`, the generator lists these files in the prompt so `SKILL.md` can link to them. It also checks that every relative link in `SKILL.md` resolves inside the skill directory and that every listed file exists and is linked.
 
 ### Adding, Renaming, or Deleting Skills
 
