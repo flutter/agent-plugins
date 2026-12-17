@@ -14,13 +14,18 @@ final RegExp _fencedCodeBlockPattern = RegExp(
 );
 
 /// Matches inline code spans wrapped in one or more backticks.
-final RegExp _inlineCodeSpanPattern = RegExp(r'(`+)([^`]|(?<!`)\1(?!`))*?\1');
+final RegExp _inlineCodeSpanPattern = RegExp(r'(`+)([\s\S]*?)\1');
 
 /// Matches Markdown links and images in `[text](destination)` form.
 final RegExp _markdownLinkPattern = RegExp(r'\[[^\]]*\]\(([^)]+)\)');
 
-/// Matches URI schemes like `https:` or `mailto:`.
-final RegExp _uriSchemePattern = RegExp('^[a-zA-Z][a-zA-Z0-9+.-]*:');
+/// Matches reference-style link definitions in `[label]: destination` form.
+final RegExp _referenceLinkDefinitionPattern = RegExp(
+  r'(?:^|\n)[ \t]{0,3}\[[^\]]+\]:\s*([^\s\n]+)',
+);
+
+/// Matches URI schemes like `https:` or `mailto:` (2+ chars to avoid Windows drive letters).
+final RegExp _uriSchemePattern = RegExp('^[a-zA-Z][a-zA-Z0-9+.-]+:');
 
 /// Returns whether [filePath] is a valid companion file path.
 ///
@@ -51,27 +56,35 @@ Set<String> extractRelativeMarkdownLinks(String markdown) {
       .replaceAll(_inlineCodeSpanPattern, '');
 
   final targets = <String>{};
-  for (final match in _markdownLinkPattern.allMatches(withoutCode)) {
-    final rawDestination = match.group(1)!.trim();
-    if (rawDestination.isEmpty) continue;
+
+  void addTarget(String rawDestination) {
+    final trimmed = rawDestination.trim();
+    if (trimmed.isEmpty) return;
 
     // Unwrap `<path>` destinations, or drop an optional title after whitespace.
-    var target = rawDestination;
+    var target = trimmed;
     if (target.startsWith('<')) {
       final closeIndex = target.indexOf('>');
-      if (closeIndex == -1) continue;
+      if (closeIndex == -1) return;
       target = target.substring(1, closeIndex).trim();
     } else {
       target = target.split(RegExp(r'\s+')).first;
     }
 
-    if (target.isEmpty || target.startsWith('#')) continue;
-    if (_uriSchemePattern.hasMatch(target)) continue;
+    if (target.isEmpty || target.startsWith('#')) return;
+    if (_uriSchemePattern.hasMatch(target)) return;
 
     final pathOnly = target.split('#').first.split('?').first;
-    if (pathOnly.isEmpty) continue;
+    if (pathOnly.isEmpty) return;
 
     targets.add(p.posix.normalize(pathOnly));
+  }
+
+  for (final match in _markdownLinkPattern.allMatches(withoutCode)) {
+    addTarget(match.group(1)!);
+  }
+  for (final match in _referenceLinkDefinitionPattern.allMatches(withoutCode)) {
+    addTarget(match.group(1)!);
   }
   return targets;
 }

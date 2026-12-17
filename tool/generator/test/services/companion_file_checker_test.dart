@@ -40,6 +40,10 @@ See [the example](examples/sample.dart) and [details](references/details.md#sect
 Also see [angle](<assets/schema.json?v=1>) and [same doc](#contents).
 External [docs](https://docs.flutter.dev) and [mail](mailto:test@example.com).
 Inline code `[ignored](examples/inline.dart)` should be skipped.
+Inline code with nested backticks ``[ignored](examples/inline2.dart) ` bar`` should be skipped.
+Reference-style [ref-link][ref] should be extracted.
+
+[ref]: examples/ref.dart
 
 ```markdown
 [fenced](examples/fenced.dart)
@@ -52,6 +56,7 @@ Inline code `[ignored](examples/inline.dart)` should be skipped.
           'examples/sample.dart',
           'references/details.md',
           'assets/schema.json',
+          'examples/ref.dart',
         }),
       );
     });
