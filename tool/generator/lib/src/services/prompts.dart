@@ -17,7 +17,7 @@ class Prompts {
     return '''
 Companion Files (already present in the skill directory):
 $entries
-Link to each companion file using a relative Markdown link where relevant, and tell the agent when to read it. Do not link to any local file not listed above.
+Link to each companion file using a relative Markdown link where relevant, and tell the agent when to read it, based off of the description. Do not link to any local file not listed above.
 ''';
   }
 
