@@ -21,19 +21,32 @@ Link to each companion file using a relative Markdown link where relevant, and t
 ''';
   }
 
+  /// Formats optional instructions and companion files with clean blank-line spacing.
+  static String _formatExtraSections(
+    String? instructions,
+    List<SkillFile> companionFiles,
+  ) {
+    final companionSection = _formatCompanionFiles(companionFiles);
+    final sections = [
+      if (instructions != null && instructions.isNotEmpty)
+        'Special Instructions: $instructions',
+      if (companionSection.isNotEmpty) companionSection.trim(),
+    ];
+    return sections.isEmpty ? '' : '${sections.join('\n\n')}\n\n';
+  }
+
   /// Creates the prompt for generating a new skill.
   static String createSkillPrompt(
     String markdown,
     String? instructions, {
     List<SkillFile> companionFiles = const [],
   }) {
-    final companionSection = _formatCompanionFiles(companionFiles);
+    final extraSections = _formatExtraSections(instructions, companionFiles);
     return '''
 Rewrite the following technical documentation into a high-quality "SKILL.md" file.
 Synthesize the essential procedures into a concise, focused document strictly under 500 lines and between 1,500 and 3,500 tokens (never exceed 5,000 tokens). Omit basic introductory concepts that competent AI agents already know.
 
-${instructions != null && instructions.isNotEmpty ? 'Special Instructions: $instructions\n' : ''}$companionSection
-Raw Content:
+${extraSections}Raw Content:
 $markdown
 ''';
   }
@@ -45,13 +58,12 @@ $markdown
     String? instructions, {
     List<SkillFile> companionFiles = const [],
   }) {
-    final companionSection = _formatCompanionFiles(companionFiles);
+    final extraSections = _formatExtraSections(instructions, companionFiles);
     return '''
 Update the following existing "SKILL.md" file using the provided new technical documentation.
 Carefully integrate the new information without losing valuable existing instructions or context, keeping the final output concise, high-density, and strictly under 500 lines.
 
-${instructions != null && instructions.isNotEmpty ? 'Special Instructions: $instructions\n' : ''}$companionSection
-Existing SKILL.md Content:
+${extraSections}Existing SKILL.md Content:
 $existingContent
 
 New Technical Documentation (Raw Content):
