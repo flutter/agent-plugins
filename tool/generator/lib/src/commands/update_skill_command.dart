@@ -103,14 +103,13 @@ class UpdateSkillCommand extends BaseSkillCommand {
           );
         }
 
-        final linkIssues = await checkCompanionFiles(
+        await checkCompanionFiles(
           skillMarkdown: generatedContent,
           skillDir: skillFile.parent,
           companionFiles: skill.files,
+          logger: logger,
+          logPrefix: '  Warning: ',
         );
-        for (final issue in linkIssues) {
-          logger.warning('  Warning: $issue');
-        }
       } else {
         logger.severe('  Failed to update content for ${skill.name}');
       }

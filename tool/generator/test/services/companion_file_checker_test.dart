@@ -4,6 +4,7 @@
 
 import 'dart:io';
 
+import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 import 'package:skills/src/models/skill_params.dart';
 import 'package:skills/src/services/companion_file_checker.dart';
@@ -85,6 +86,11 @@ See [missing](references/missing.md) and [escape](../outside.md).
 ''';
         File(p.join(skillDir.path, 'SKILL.md')).writeAsStringSync(md);
 
+        final records = <LogRecord>[];
+        final testLogger = Logger.detached('test')..level = Level.ALL;
+        final sub = testLogger.onRecord.listen(records.add);
+        addTearDown(sub.cancel);
+
         final issues = await checkCompanionFiles(
           skillMarkdown: md,
           skillDir: skillDir,
@@ -93,6 +99,9 @@ See [missing](references/missing.md) and [escape](../outside.md).
             SkillFile(path: 'references/absent.md', description: 'Absent.'),
             SkillFile(path: '../bad.md', description: 'Escapes.'),
           ],
+          logger: testLogger,
+          logLevel: Level.SEVERE,
+          logPrefix: '  Validation Failed: ',
         );
 
         expect(
@@ -108,6 +117,12 @@ See [missing](references/missing.md) and [escape](../outside.md).
             ),
             contains('Invalid companion file path "../bad.md"'),
           ]),
+        );
+        expect(records, hasLength(issues.length));
+        expect(records.every((r) => r.level == Level.SEVERE), isTrue);
+        expect(
+          records.map((r) => r.message),
+          equals(issues.map((i) => '  Validation Failed: $i')),
         );
       },
     );

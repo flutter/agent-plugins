@@ -281,14 +281,14 @@ class ValidateSkillCommand extends BaseSkillCommand {
         );
       }
 
-      final linkIssues = await checkCompanionFiles(
+      await checkCompanionFiles(
         skillMarkdown: existingSkillFileContent,
         skillDir: existingSkillFile.parent,
         companionFiles: skill.files,
+        logger: logger,
+        logLevel: Level.SEVERE,
+        logPrefix: '  Validation Failed: ',
       );
-      for (final issue in linkIssues) {
-        logger.severe('  Validation Failed: $issue');
-      }
 
       // Extract metadata from existing content
       final generationDate =

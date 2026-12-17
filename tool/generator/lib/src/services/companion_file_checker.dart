@@ -4,11 +4,13 @@
 
 import 'dart:io';
 
+import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 import 'package:skills_lint/skills_lint.dart';
 
 import '../models/skill_params.dart';
 
+/// Link validation rules from `skills_lint` to run on `SKILL.md`.
 const _linkRuleIds = {'check-relative-paths', 'check-absolute-paths'};
 
 /// Returns whether [filePath] is a valid companion file path.
@@ -30,16 +32,21 @@ bool isValidCompanionFilePath(String filePath) {
   return true;
 }
 
-/// Validates companion files and `SKILL.md` links in [skillDir].
+/// Validates companion files and `SKILL.md` links, returning any issues found.
 ///
-/// Delegates Markdown link parsing, relative-path existence, `within-skill`
-/// containment, and absolute-path checks to `package:skills_lint`, and checks
-/// that every declared file in [companionFiles] has a valid path, exists on
-/// disk, and is referenced in [skillMarkdown].
+/// Uses `package:skills_lint` to validate Markdown links in [skillDir] and
+/// checks that each file in [companionFiles] exists on disk and is referenced
+/// in [skillMarkdown].
+///
+/// If [logger] is provided, each issue is logged at [logLevel] with an optional
+/// [logPrefix].
 Future<List<String>> checkCompanionFiles({
   required String skillMarkdown,
   required Directory skillDir,
   required List<SkillFile> companionFiles,
+  Logger? logger,
+  Level logLevel = Level.WARNING,
+  String? logPrefix,
 }) async {
   final issues = <String>[];
 
@@ -80,6 +87,13 @@ Future<List<String>> checkCompanionFiles({
       issues.add(
         'Declared companion file "$normalized" is not linked from SKILL.md.',
       );
+    }
+  }
+
+  if (logger != null) {
+    final prefix = logPrefix ?? '';
+    for (final issue in issues) {
+      logger.log(logLevel, '$prefix$issue');
     }
   }
 
