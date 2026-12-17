@@ -55,14 +55,20 @@ void main() {
           '---\nname: my-skill\ndescription: Demo.\n---\n# Skill\n\nSee [sample](examples/sample.dart).\n';
       File(p.join(skillDir.path, 'SKILL.md')).writeAsStringSync(md);
 
-      final issues = await checkCompanionFiles(
+      final records = <LogRecord>[];
+      final testLogger = Logger.detached('test')..level = Level.ALL;
+      final sub = testLogger.onRecord.listen(records.add);
+      addTearDown(sub.cancel);
+
+      await checkCompanionFiles(
         skillMarkdown: md,
         skillDir: skillDir,
         companionFiles: const [
           SkillFile(path: 'examples/sample.dart', description: 'Sample.'),
         ],
+        logger: testLogger,
       );
-      expect(issues, isEmpty);
+      expect(records, isEmpty);
     });
 
     test(
@@ -91,7 +97,7 @@ See [missing](references/missing.md) and [escape](../outside.md).
         final sub = testLogger.onRecord.listen(records.add);
         addTearDown(sub.cancel);
 
-        final issues = await checkCompanionFiles(
+        await checkCompanionFiles(
           skillMarkdown: md,
           skillDir: skillDir,
           companionFiles: const [
@@ -104,25 +110,25 @@ See [missing](references/missing.md) and [escape](../outside.md).
           logPrefix: '  Validation Failed: ',
         );
 
-        expect(
-          issues,
-          containsAll([
-            contains('references/missing.md'),
-            contains('../outside.md'),
-            contains(
-              'Declared companion file "examples/unlinked.dart" is not linked',
-            ),
-            contains(
-              'Declared companion file "references/absent.md" does not exist',
-            ),
-            contains('Invalid companion file path "../bad.md"'),
-          ]),
-        );
-        expect(records, hasLength(issues.length));
         expect(records.every((r) => r.level == Level.SEVERE), isTrue);
         expect(
           records.map((r) => r.message),
-          equals(issues.map((i) => '  Validation Failed: $i')),
+          containsAll([
+            allOf(
+              startsWith('  Validation Failed: '),
+              contains('references/missing.md'),
+            ),
+            allOf(
+              startsWith('  Validation Failed: '),
+              contains('../outside.md'),
+            ),
+            '  Validation Failed: Declared companion file "examples/unlinked.dart" is not linked from SKILL.md.',
+            '  Validation Failed: Declared companion file "references/absent.md" does not exist.',
+            allOf(
+              startsWith('  Validation Failed: '),
+              contains('Invalid companion file path "../bad.md"'),
+            ),
+          ]),
         );
       },
     );

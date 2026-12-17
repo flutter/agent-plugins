@@ -32,23 +32,20 @@ bool isValidCompanionFilePath(String filePath) {
   return true;
 }
 
-/// Validates companion files and `SKILL.md` links, returning any issues found.
+/// Checks a skill's companion files and `SKILL.md` links, logging any issues.
 ///
-/// Uses `package:skills_lint` to validate Markdown links in [skillDir] and
-/// checks that each file in [companionFiles] exists on disk and is referenced
-/// in [skillMarkdown].
-///
-/// If [logger] is provided, each issue is logged at [logLevel] with an optional
-/// [logPrefix].
-Future<List<String>> checkCompanionFiles({
+/// Validates Markdown links in [skillDir] and verifies that every file in
+/// [companionFiles] exists on disk and is referenced in [skillMarkdown].
+Future<void> checkCompanionFiles({
   required String skillMarkdown,
   required Directory skillDir,
   required List<SkillFile> companionFiles,
-  Logger? logger,
+  required Logger logger,
   Level logLevel = Level.WARNING,
   String? logPrefix,
 }) async {
-  final issues = <String>[];
+  final prefix = logPrefix ?? '';
+  void logIssue(String issue) => logger.log(logLevel, '$prefix$issue');
 
   final validator = Validator(
     ruleConfigs: {
@@ -64,13 +61,13 @@ Future<List<String>> checkCompanionFiles({
   final result = await validator.validate(skillDir);
   for (final error in result.validationErrors) {
     if (_linkRuleIds.contains(error.ruleId)) {
-      issues.add(error.message);
+      logIssue(error.message);
     }
   }
 
   for (final file in companionFiles) {
     if (!isValidCompanionFilePath(file.path)) {
-      issues.add(
+      logIssue(
         'Invalid companion file path "${file.path}": must be a relative path '
         'inside the skill directory.',
       );
@@ -81,21 +78,12 @@ Future<List<String>> checkCompanionFiles({
       p.joinAll([skillDir.path, ...p.posix.split(normalized)]),
     );
     if (!fileOnDisk.existsSync()) {
-      issues.add('Declared companion file "$normalized" does not exist.');
+      logIssue('Declared companion file "$normalized" does not exist.');
     }
     if (!skillMarkdown.contains(normalized)) {
-      issues.add(
+      logIssue(
         'Declared companion file "$normalized" is not linked from SKILL.md.',
       );
     }
   }
-
-  if (logger != null) {
-    final prefix = logPrefix ?? '';
-    for (final issue in issues) {
-      logger.log(logLevel, '$prefix$issue');
-    }
-  }
-
-  return issues;
 }

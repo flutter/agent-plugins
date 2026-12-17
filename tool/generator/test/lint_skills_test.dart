@@ -145,11 +145,19 @@ void main() {
       final skillDir = Directory(p.join(skillsDir.path, skill.name));
       final skillFile = File(p.join(skillDir.path, 'SKILL.md'));
       if (!skillFile.existsSync()) continue;
-      final issues = await checkCompanionFiles(
-        skillMarkdown: skillFile.readAsStringSync(),
-        skillDir: skillDir,
-        companionFiles: skill.files,
-      );
+      final issues = <String>[];
+      final checkLogger = Logger.detached('companion_check')..level = Level.ALL;
+      final sub = checkLogger.onRecord.listen((r) => issues.add(r.message));
+      try {
+        await checkCompanionFiles(
+          skillMarkdown: skillFile.readAsStringSync(),
+          skillDir: skillDir,
+          companionFiles: skill.files,
+          logger: checkLogger,
+        );
+      } finally {
+        await sub.cancel();
+      }
       expect(
         issues,
         isEmpty,
