@@ -592,7 +592,7 @@ void main() {
       expect(skillDir.existsSync(), isFalse);
     });
 
-    test('includes companion files in prompt', () async {
+    test('includes companion files in prompt and warns on link issues', () async {
       final inputData = [
         {
           'name': 'flutter-multi',
@@ -604,6 +604,15 @@ void main() {
         },
       ];
       inputYamlFile.writeAsStringSync(jsonEncode(inputData));
+
+      final skillDir = Directory(p.join(tempDir.path, 'flutter-multi'));
+      File(p.join(skillDir.path, 'examples', 'demo.dart'))
+        ..createSync(recursive: true)
+        ..writeAsStringSync('void main() {}');
+
+      final logs = <String>[];
+      final sub = Logger.root.onRecord.listen((r) => logs.add(r.message));
+      addTearDown(sub.cancel);
 
       final geminiRequests = <String>[];
       final mockClient = MockClient((request) async {
@@ -618,7 +627,10 @@ void main() {
                 {
                   'content': {
                     'parts': [
-                      {'text': '# Multi\n\nSee [demo](examples/demo.dart).\n'},
+                      {
+                        'text':
+                            '# Multi\n\nSee [broken](references/missing.md).\n',
+                      },
                     ],
                   },
                 },
@@ -641,6 +653,15 @@ void main() {
 
       expect(geminiRequests.single, contains('examples/demo.dart'));
       expect(geminiRequests.single, contains('Runnable demo.'));
+      expect(
+        logs,
+        containsAll([
+          contains('Linked file does not exist: references/missing.md'),
+          contains(
+            'Declared companion file "examples/demo.dart" is not linked',
+          ),
+        ]),
+      );
     });
   });
 }
