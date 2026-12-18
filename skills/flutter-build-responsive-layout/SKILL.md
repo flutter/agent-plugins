@@ -173,8 +173,12 @@ class AdaptiveShell extends StatefulWidget {
 class _AdaptiveShellState extends State<AdaptiveShell> {
   static const double _mediumBreakpoint = 600;
 
-  // Long-lived key owned by State; never create inside build().
-  final GlobalKey _contentKey = GlobalKey();
+  // One long-lived key per destination so resizing preserves state without
+  // sharing it across tabs.
+  final List<GlobalKey> _contentKeys = List.generate(
+    _destinations.length,
+    (_) => GlobalKey(),
+  );
   int _selectedIndex = 0;
 
   void _onDestinationSelected(int index) {
@@ -187,7 +191,7 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
 
     // Build content once so Flutter reparents it instead of recreating State.
     final Widget content = _DestinationContent(
-      key: _contentKey,
+      key: _contentKeys[_selectedIndex],
       selectedIndex: _selectedIndex,
     );
 
