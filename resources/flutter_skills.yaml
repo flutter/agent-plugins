@@ -15,19 +15,20 @@
     1. **Project Setup and Dependency Management:**
         * Add the `integration_test` package as a `dev_dependency` to your `pubspec.yaml` file. This can be done by running `flutter pub add 'dev:integration_test:{"sdk":"flutter"}'`.
         * Ensure the `flutter_test` package is also included as a `dev_dependency`.
-        * Ensure `flutter_driver` is configured by importing `package:flutter_driver/driver_extension.dart' and calling `enableFlutterDriverExtension()`
+        * Tests written with the `integration_test` package do not need the Flutter Driver extension. Do not add `enableFlutterDriverExtension()` to the app for them.
+        * The extension is only needed to drive the running app through the Dart MCP server's `flutter_driver_command` tool. If you use it, never enable it unconditionally in `lib/main.dart`: guard it behind a compile-time define, as the Dart MCP server README shows (`if (const bool.fromEnvironment('ENABLE_FLUTTER_DRIVER')) enableFlutterDriverExtension();` and `flutter run --dart-define=ENABLE_FLUTTER_DRIVER=true`), so release builds never include it.
 
-    2. **Interactive Exploration (Flutter Driver MCP)**
-        * Once configured, use the `flutter-driver` MCP tools to explore the app:
-            1.  **Launch**: Use `launch_app` with `target: "lib/main_test.dart"`.
-            2.  **Inspect**: Use `get_widget_tree` to find `Key`s, `Text`, or `Type`s.
-            3.  **Interact**: Use `tap`, `enter_text`, and `scroll` to execute your flow.
-            4.  **Wait**: Always call `waitFor` or check `get_health` if transitions are slow.
-        * If a widget isn't found, it might be unmounted in a `SliverList` or `ListView`. Use `scroll` or `scrollIntoView` first.
+    2. **Interactive Exploration (Dart MCP server, optional)**
+        * Use the tool names the Dart MCP server README lists. Check the tools the connected server actually exposes, because names and defaults change between versions:
+            1.  **Launch**: Run the app in debug mode yourself (`flutter run --print-dtd`, plus the define above for driver commands) and connect with the `dtd` tool. The `launch_app` tool is disabled by default.
+            2.  **Inspect**: Use `widget_inspector` to read the widget tree and find `Key`s, text, and widget types. Ask for a summary tree first.
+            3.  **Interact**: Use `flutter_driver_command` with commands such as `tap`, `enter_text`, `scroll`, `waitFor`, and `screenshot`. These are commands of that one tool, not separate tools.
+        * If a widget isn't found, it might be unmounted in a `SliverList` or `ListView`. Scroll it into view first.
+        * Remove the old tool names (`get_widget_tree`, `tap`, `enter_text`, `scroll`, `waitFor`, `get_health` as standalone tools, and `launch_app` as the default launch path) from the existing skill text.
     3. **Integration Test File Creation:**
         * Create a new directory named `integration_test/` within your project.
         * Inside this directory, create your test files with the format `<name>_test.dart`.
-        * For running tests with `flutter drive`, create a `test_driver` directory and an `integration_test.dart` file within it, containing `integrationDriver()`.
+        * Only for running in a web browser with `flutter drive`, also create a `test_driver` directory and an `integration_test.dart` file within it, containing `integrationDriver()`.
 
     4. **Writing Integration Tests:**
         * Integration tests verify the behavior of the complete app and can be used to validate how individual pieces work together or capture app performance on a real device. They are also known as end-to-end or GUI testing.
@@ -38,10 +39,11 @@
         * For scrolling, `integration_test` allows using `tester.scrollUntilVisible` to scroll to a specific item.
         * When working with `flutter_driver` (for migration or specific scenarios), `waitFor` is used to locate widgets, and `waitForAbsent` to ensure a widget is not present. `flutter_driver` also uses `driver.tap` for interactions and `driver.scroll` for scrolling.
         * Add `Key` parameters to widgets, such as `ValueKey('increment')`, to allow finding specific widgets within the test suite.
+        * Choose finders the same way as in widget tests (see the `flutter-add-widget-test` skill): identify a widget by what it is, scope finders for repeated rows with `find.descendant`, and do not pick matches by position.
 
     5. **Running Integration Tests:**
-        * Integration tests can be run on a physical device or emulator using the `flutter drive` command.
-        * To run tests on Chrome, launch `chromedriver` and then use `flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart -d chrome`.
+        * On desktop, Android, and iOS, run `flutter test integration_test` (or one file, `flutter test integration_test/app_test.dart`), choosing the device with `-d`. No `test_driver` script is needed.
+        * In a web browser, integration tests run through `flutter drive`: launch `chromedriver --port=4444`, then run `flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart -d chrome`.
         * To run as a headless test, use `flutter drive` with the `-d web-server` option.
         * For Android, you can build a debug APK using `flutter build apk --debug` and then build an Android test APK using `./gradlew app:assembleAndroidTest`.
         * Integration tests can also be run on Firebase Test Lab to automate testing on various devices. This involves creating an APK using Gradle and uploading it to the Firebase Test Lab Console.
