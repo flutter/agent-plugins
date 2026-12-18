@@ -3,9 +3,10 @@
   "groupings": [
     {
       "title": "UI & Layout",
-      "description": "Responsive Flutter layouts, constraint debugging, and app localization.",
+      "description": "Responsive and platform-adaptive Flutter layouts, constraint debugging, and app localization.",
       "skills": [
         "flutter-build-responsive-layout",
+        "flutter-build-platform-adaptive-ui",
         "flutter-fix-layout-issues",
         "flutter-setup-localization"
       ]
