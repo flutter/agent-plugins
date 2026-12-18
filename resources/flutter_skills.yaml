@@ -24,7 +24,6 @@
             2.  **Inspect**: Use `widget_inspector` to read the widget tree and find `Key`s, text, and widget types. Ask for a summary tree first.
             3.  **Interact**: Use `flutter_driver_command` with commands such as `tap`, `enter_text`, `scroll`, `waitFor`, and `screenshot`. These are commands of that one tool, not separate tools.
         * If a widget isn't found, it might be unmounted in a `SliverList` or `ListView`. Scroll it into view first.
-        * Remove the old tool names (`get_widget_tree`, `tap`, `enter_text`, `scroll`, `waitFor`, `get_health` as standalone tools, and `launch_app` as the default launch path) from the existing skill text.
     3. **Integration Test File Creation:**
         * Create a new directory named `integration_test/` within your project.
         * Inside this directory, create your test files with the format `<name>_test.dart`.

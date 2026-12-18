@@ -44,8 +44,11 @@ metadata:
 If driving a live app through the Dart MCP server's `flutter_driver_command` tool, guard `enableFlutterDriverExtension()` behind a compile-time define so release builds never include it:
 
 ```dart
+// lib/main.dart
 import 'package:flutter/widgets.dart';
 import 'package:flutter_driver/driver_extension.dart';
+
+import 'app.dart';
 
 void main() {
   if (const bool.fromEnvironment('ENABLE_FLUTTER_DRIVER')) {
