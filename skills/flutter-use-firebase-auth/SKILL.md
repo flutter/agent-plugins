@@ -355,18 +355,19 @@ class ApiClient {
 
   Future<Map<String, String>> _headers({bool forceRefresh = false}) async {
     final token = await _auth.idToken(forceRefresh: forceRefresh);
-    if (token == null) await _endSession();
+    if (token == null) {
+      await _endSession();
+    }
+    _pendingSignOut = null;
     return {'authorization': 'Bearer $token'};
   }
 
   /// Signs out once for a rejected session and notifies the UI why it ended.
-  /// Concurrent 401s share the same in-flight sign-out call.
+  /// Concurrent and delayed 401s share the same sign-out until a new token arrives.
   Future<Never> _endSession() async {
     if (_pendingSignOut == null) {
       _onSessionExpired?.call();
-      _pendingSignOut = _auth.signOut().whenComplete(() {
-        _pendingSignOut = null;
-      });
+      _pendingSignOut = _auth.signOut();
     }
     await _pendingSignOut;
     throw const SessionExpiredException();
