@@ -73,10 +73,12 @@ Add the `keychain-access-groups` entitlement to **both** `DebugProfile.entitleme
 
 ```xml
 <key>keychain-access-groups</key>
-<array/>
+<array>
+  <string>$(AppIdentifierPrefix)com.example.group</string>
+</array>
 ```
 
-If using an App Group (for example, `aoeu`), include `<string>$(AppIdentifierPrefix)aoeu</string>` inside `<array>`. Without this entitlement on macOS, writes can appear to succeed while storing nothing.
+Replace `com.example.group` with your app's keychain access group (or App Group identifier). Without this entitlement on macOS, writes can appear to succeed while storing nothing.
 
 If distributing a macOS app outside the App Store without Keychain Sharing or a provisioning profile, disable the data protection keychain instead:
 
