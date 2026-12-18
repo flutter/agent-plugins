@@ -11,6 +11,13 @@
       ]
     },
     {
+      "title": "Platforms",
+      "description": "Taking an existing Flutter app to another platform, such as the web.",
+      "skills": [
+        "flutter-add-web-support"
+      ]
+    },
+    {
       "title": "Architecture & Data",
       "description": "Layered app architecture, declarative routing, HTTP networking, and JSON serialization.",
       "skills": [

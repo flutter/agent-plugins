@@ -431,3 +431,79 @@
     - https://docs.flutter.dev/cookbook/networking/update-data
     - https://docs.flutter.dev/data-and-backend/serialization
     - https://docs.flutter.dev/data-and-backend/serialization/json
+
+- name: flutter-add-web-support
+  description: Makes an existing Flutter mobile app work well in a web browser,
+    including web-safe code, a URL and browser tab title for every screen, real
+    links and selectable text, and an installable PWA manifest. Use when adding
+    the web platform to an app, shipping a Flutter app on the web, or fixing
+    refresh, back button, deep link, or copy and paste behavior in a browser.
+  examplePrompt: "Add web support to this mobile app so we can ship it on the mobile web"
+  instructions: |
+    1.  **Add the web platform**:
+        *   In the project directory, run `flutter create . --platforms web`. This adds the `web/` directory (`index.html`, `manifest.json`, icons) without touching the app's code.
+        *   Run with `flutter run -d chrome` and build with `flutter build web`.
+        *   Replace the template values in `web/index.html` (`<title>`, description) and `web/manifest.json` (`name`, `short_name`, `description`) with the app's real name.
+
+    2.  **Make the code web-safe**:
+        *   `dart:io` does not work in a browser. `Platform.isAndroid` and the other `Platform.is...` getters throw, and there is no file system. Use `kIsWeb` and `defaultTargetPlatform` for platform checks, and conditional imports (checking `dart.library.js_interop`) where an implementation must differ.
+        *   Check that every plugin the app uses supports the web on pub.dev, and replace or guard the ones that do not.
+        *   Isolates are not supported on the web. Use browser APIs through `package:web` and `dart:js_interop`, not `dart:html`.
+        *   Find the problems by building: `flutter build web` and a run in Chrome surface unsupported imports and plugins.
+
+    3.  **Give every screen a URL**:
+        *   Users expect to reload a page, share its address, and use the browser's back and forward buttons. Every screen a user can stay on needs its own path.
+        *   Use declarative routing. Follow the `flutter-setup-declarative-routing` skill for the router itself and do not repeat its content here.
+        *   Make each screen buildable from its URL alone. Put ids in the path or query, and load the data from the id. A screen that only works when the previous screen passed it an object breaks on reload and on deep links.
+        *   Navigate in a way that updates the URL (with `go_router`, `context.go`). Pages shown with `Navigator.push` or `context.push` are not reflected in the address bar by default.
+        *   Show a not-found page for unknown paths and unknown ids.
+        *   Call `usePathUrlStrategy()` before `runApp` for paths without `#`. The web server must then rewrite unknown paths to `index.html`, and `<base href>` must match the hosting path.
+
+    4.  **Set the browser tab title for every page**:
+        *   On the web, the `Title` widget (which `MaterialApp.title` and `onGenerateTitle` create) sets the browser tab title. A single app-wide title leaves every tab and history entry with the same name.
+        *   `Title` only updates when it is first built or its `title` changes. A `Title` inside each page sets the title when that page opens, but going back does not restore the previous page's title.
+        *   Reliable pattern: set the title in one place, from the navigation state, on every navigation. With a router, listen to the router and call `SystemChrome.setApplicationSwitcherDescription` with a title computed from the current route. Reproduce this pattern from the `web_app.dart` resource, including its title function and its guard for the moment before the first route is matched. Without a router package, do the same from a `NavigatorObserver`.
+        *   Localize the titles if the app is localized.
+
+    5.  **Use real links and selectable text**:
+        *   For navigation a web user would expect to be a link (help topics, legal pages, external sites), use the `Link` widget from `url_launcher` with the destination `uri`. On the web it renders a real anchor, so the browser can show the address, open it in a new tab, and copy it. A tap handler on a button or list tile cannot do that. `Link` works for external URLs and, in an app that uses a `Router`, for in-app paths. After adding in-app links, follow one on each platform the app ships on to confirm it navigates.
+        *   Flutter text is not selectable by default. Wrap the body of each page in a `SelectionArea` so users can select and copy, and use `SelectionContainer.disabled` to exclude parts that should not be selected.
+
+    6.  **Support browser input and window sizes**:
+        *   Check hover feedback, mouse cursors, scrollbars, keyboard focus, and tab traversal on the screens that matter.
+        *   Make the layout work from a phone-sized browser window to a wide desktop window (see the `flutter-build-responsive-layout` skill).
+
+    7.  **Make it installable without adding a caching service worker**:
+        *   A web app is installable when it is served over HTTPS and links a web app manifest with the required members: a name, `start_url`, a `display` mode such as `standalone`, and 192 and 512 pixel icons. `flutter create` generates the manifest and icons; fill in real values and check that `index.html` links the manifest.
+        *   A service worker is not required for installability. Flutter no longer generates or registers a caching service worker. Do not write a custom caching service worker unless offline support is an explicit requirement, because a hand-written cache can keep serving an old version of the app. Remove legacy `serviceWorkerVersion` code from `index.html` as the initialization page describes.
+        *   For offline support, when it is required, follow the Flutter guidance on custom service workers. For updates, rely on cache headers and `flutter build web --web-content-hash`.
+
+    8.  **Verify in a browser**:
+        *   `flutter build web` succeeds.
+        *   In Chrome: open a nested page's URL directly, reload it, use back and forward, and check the tab title on each page.
+        *   Select and copy text, and open a link in a new tab.
+        *   Add widget tests for the title and for opening a deep link, as in the `web_app.dart` resource's tests.
+  resources:
+    - https://docs.flutter.dev/platform-integration/web
+    - https://docs.flutter.dev/platform-integration/web/building
+    - https://docs.flutter.dev/platform-integration/web/faq
+    - https://docs.flutter.dev/platform-integration/web/initialization
+    - https://docs.flutter.dev/platform-integration/web/wasm
+    - https://docs.flutter.dev/deployment/web
+    - https://docs.flutter.dev/ui/navigation
+    - https://docs.flutter.dev/ui/navigation/url-strategies
+    - https://docs.flutter.dev/ui/adaptive-responsive/idioms
+    - https://docs.flutter.dev/ui/adaptive-responsive/input
+    - https://api.flutter.dev/flutter/widgets/Title-class.html
+    - https://api.flutter.dev/flutter/material/SelectionArea-class.html
+    - https://api.flutter.dev/flutter/foundation/kIsWeb-constant.html
+    - https://pub.dev/documentation/url_launcher/latest/link/Link-class.html
+    - https://pub.dev/documentation/go_router/latest/go_router/GoRouter/optionURLReflectsImperativeAPIs.html
+    - https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable
+    - ../skills/flutter-add-web-support/examples/web_app.dart
+    - ../skills/flutter-add-web-support/examples/web_app_test.dart
+  files:
+    - path: examples/web_app.dart
+      description: Complete example showing route-driven browser tab titles, real Link widgets, and SelectionArea.
+    - path: examples/web_app_test.dart
+      description: Widget tests verifying route-based browser tab titles and deep links.
