@@ -230,7 +230,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'l10n/app_localizations.dart';
 
 class LocaleController extends ValueNotifier<Locale?> {
-  LocaleController(this._prefs, super.initialLocale);
+  LocaleController(this._prefs, Locale? initialLocale) : super(initialLocale);
 
   static const _storageKey = 'app_locale';
   final SharedPreferences _prefs;

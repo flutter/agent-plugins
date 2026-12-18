@@ -355,23 +355,20 @@
         *   Do not set `synthetic-package`. The tool no longer generates the synthetic `package:flutter_gen`; `synthetic-package: true` is now an error. The localization classes are generated into the app's source (`arb-dir` or `output-dir`), so import them from there, for example `import 'l10n/app_localizations.dart';`, never from `package:flutter_gen/gen_l10n/...`. Replace every `flutter_gen` import and `synthetic-package` setting in the existing skill text and examples.
 
     4.  **Configure `MaterialApp` or `CupertinoApp`**:
-        *   Import the `flutter_localizations` library.
-        *   Specify `localizationsDelegates` and `supportedLocales` for your `MaterialApp` or `CupertinoApp`. For example:
+        *   Import `package:material_ui/material_ui.dart` (for `MaterialApp`) or `package:cupertino_ui/cupertino_ui.dart` (for `CupertinoApp`), rather than importing Material or Cupertino delegates from `flutter_localizations`.
+        *   If importing `package:flutter_localizations/flutter_localizations.dart` alongside `material_ui` or `cupertino_ui`, use `show GlobalWidgetsLocalizations` to avoid an `ambiguous_import` conflict.
+        *   Specify `localizationsDelegates` and `supportedLocales` for your `MaterialApp` or `CupertinoApp` using `GlobalMaterialLocalizations.delegates` or `GlobalCupertinoLocalizations.delegates`. For example:
             ```dart
-            import 'package:flutter_localizations/flutter_localizations.dart';
+            import 'package:material_ui/material_ui.dart';
             // ...
-            return const MaterialApp(
-            title: 'Localizations Sample App',
-            localizationsDelegates: [
-                GlobalMaterialLocalizations.delegate,
-                GlobalWidgetsLocalizations.delegate,
-                GlobalCupertinoLocalizations.delegate,
-            ],
-            supportedLocales: [
+            return MaterialApp(
+              title: 'Localizations Sample App',
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
+              supportedLocales: const [
                 Locale('en'), // English
                 Locale('es'), // Spanish
-            ],
-            home: MyHomePage(),
+              ],
+              home: const MyHomePage(),
             );
             ```
         
