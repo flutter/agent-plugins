@@ -324,7 +324,9 @@
 - name: flutter-setup-localization
   description: Add `flutter_localizations` and `intl` dependencies, enable
     "generate true" in `pubspec.yaml`, and create an `l10n.yaml` configuration
-    file. Use when initializing localization support for a new Flutter project.
+    file. Use when initializing localization support for a new Flutter project,
+    or when localizing an existing app (finding every user-facing string,
+    adding languages, and adding a language picker whose choice persists).
   examplePrompt: "Setup localization and add English and Spanish translations"
   instructions: |
     1.  **Add `flutter_localizations` and `intl` dependencies**:
@@ -349,9 +351,8 @@
 
     3.  **Create an `l10n.yaml` configuration file**:
         *   Add a new YAML file named `l10n.yaml` to the root directory of your Flutter project.
-        *   Do not set `synthetic-package`. Flutter removed the synthetic `package:flutter_gen` package, so enabling it breaks `flutter gen-l10n`.
-        *   Generated localization files are written directly into your project's source tree. They go to `output-dir` if set, otherwise `arb-dir` (which defaults to `lib/l10n`).
-        *   Import the generated file from your project's source directory (for example, `import 'l10n/app_localizations.dart';`). Never import it from `package:flutter_gen/...`.
+        *   Set `arb-dir`, `template-arb-file`, and `output-localization-file` in this file. Use `output-dir` only to generate the Dart files somewhere other than `arb-dir`.
+        *   Do not set `synthetic-package`. The tool no longer generates the synthetic `package:flutter_gen`; `synthetic-package: true` is now an error. The localization classes are generated into the app's source (`arb-dir` or `output-dir`), so import them from there, for example `import 'l10n/app_localizations.dart';`, never from `package:flutter_gen/gen_l10n/...`. Replace every `flutter_gen` import and `synthetic-package` setting in the existing skill text and examples.
 
     4.  **Configure `MaterialApp` or `CupertinoApp`**:
         *   Import `package:material_ui/material_ui.dart` (for `MaterialApp`) or `package:cupertino_ui/cupertino_ui.dart` (for `CupertinoApp`), rather than importing Material or Cupertino delegates from `flutter_localizations`.
@@ -372,8 +373,43 @@
             ```
         
         *   After these steps, Material and Cupertino packages should be correctly localized in the supported locales, and widgets should adapt to localized messages and layout.
+        *   Match the delegates to the design library the app imports, as the internationalization page describes for the current Flutter release. An app that imports `package:material_ui/material_ui.dart` (Flutter 3.50 and later) gets `GlobalMaterialLocalizations` from that package: use `[AppLocalizations.delegate, ...GlobalMaterialLocalizations.delegates]`, do not import `flutter_localizations` next to it without `show` or `hide` (ambiguous import), and do not use the generated `AppLocalizations.localizationsDelegates` list while it still contains the deprecated delegates. If the generated file then reports `deprecated_member_use`, add the `header: '// ignore_for_file: deprecated_member_use'` option to `l10n.yaml` as that page describes, and regenerate.
+        *   Prefer `supportedLocales: AppLocalizations.supportedLocales` over a hand-written list, so it cannot drift from the ARB files.
+
+    5.  **Find every user-facing string before calling the app localized**:
+        *   Localizing the visible screens is not enough. Go through every file under `lib/`, including shared widgets, dialogs, sheets, snackbars, and the loading, empty, and error states.
+        *   Check every place text can come from: `Text` and `TextSpan`, `InputDecoration` (`labelText`, `hintText`, `helperText`, `errorText`), validator messages, button and menu labels, `tooltip`, `semanticLabel` and `Semantics(label: ...)`, the app title (use `onGenerateTitle`), and strings built with interpolation or concatenation (counts, units, durations, prices).
+        *   Check strings created outside widgets: enum and model display names, status labels, and error messages produced in view models, repositories, or services. These have no `BuildContext`, so return a typed value (an enum or error type) from that layer and map it to a localized message in the UI.
+        *   Format displayed values for the locale: numbers, currency, dates, and times with `intl` (`NumberFormat`, `DateFormat`, or the `format` field of an ARB placeholder) instead of `toString()` or hand-built patterns. Use ARB plurals for counts.
+        *   Leave non-user-facing strings alone: keys, route names, log messages, and content that comes from the server or the user.
+        *   Work from a search, not from memory: list every string literal in `lib/` (for example search for quote characters, excluding imports), move each user-facing one to the ARB template, and repeat the search until only non-user-facing literals remain.
+        *   Check translation coverage with the tool: `flutter gen-l10n` prints the messages that are missing from each locale, and `untranslated-messages-file` in `l10n.yaml` writes them to a file. Every supported locale must have every message.
+        *   Add a widget test that pumps the main screens with `locale` set to a non-template language and expects the template-language texts to be absent.
+
+    6.  **Write messages that translators can get right**:
+        *   Use one message per meaning, not one per English string. The same English word can need different translations in different places (a verb on a button and a noun in a heading, or a short label and a full sentence), so do not reuse a key just because the English text matches.
+        *   Name keys after where and how the text is used (for example `cartCheckoutButton`), and give each message a `description` that explains the context to the translator. Describe every placeholder with a `type` and an `example`.
+        *   Never build a sentence by joining translated fragments or by appending units in code. Put the whole sentence in one message with placeholders, `plural`, or `select`, so each language can use its own word order and plural forms.
+
+    7.  **Let the user choose the language, and remember the choice**:
+        *   Hold the chosen `Locale?` in app-level state above the app widget (for example a `ChangeNotifier` or `ValueNotifier`) and pass it to `MaterialApp.locale` or `CupertinoApp.locale`. `null` means "follow the system language".
+        *   Build the picker from `AppLocalizations.supportedLocales`, and show each language in its own language.
+        *   Persist the choice, or it is lost on restart. Store the language tag (`locale.toLanguageTag()`) with the app's key-value storage (for example the `shared_preferences` package), and save on every change.
+        *   Load the stored value before `runApp` (after `WidgetsFlutterBinding.ensureInitialized()`), so the first frame is already in the saved language. Ignore a stored value that is not in `supportedLocales`.
+        *   Test it: set a language, build the app again from the same stored values, and expect the saved language.
+
+    8.  **Check the layout in every language**:
+        *   For right-to-left languages, use direction-aware APIs: `EdgeInsetsDirectional`, `AlignmentDirectional`, `PositionedDirectional`, and `TextAlign.start` or `end` instead of left and right.
+        *   Translations are often longer than the template. Re-check the screens for overflow in each language.
+        *   On iOS, also add the supported languages to the Xcode project, as the internationalization page describes.
   resources:
     - https://docs.flutter.dev/ui/internationalization
+    - https://docs.flutter.dev/release/breaking-changes/flutter-generate-i10n-source
+    - https://docs.flutter.dev/cookbook/persistence/key-value
+    - https://api.flutter.dev/flutter/material/MaterialApp/locale.html
+    - https://pub.dev/documentation/intl/latest/intl/DateFormat-class.html
+    - https://pub.dev/documentation/intl/latest/intl/NumberFormat-class.html
+    - https://raw.githubusercontent.com/wiki/google/app-resource-bundle/ApplicationResourceBundleSpecification.md
 - name: flutter-use-http-package
   description: Use the `http` package to execute GET, POST, PUT, or DELETE
     requests. Use when you need to fetch from or send data to a REST API.
