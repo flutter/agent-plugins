@@ -431,3 +431,66 @@
     - https://docs.flutter.dev/cookbook/networking/update-data
     - https://docs.flutter.dev/data-and-backend/serialization
     - https://docs.flutter.dev/data-and-backend/serialization/json
+
+- name: flutter-build-platform-adaptive-ui
+  description: Makes a Flutter app feel native on each platform by using
+    Material on Android and Cupertino on iOS, with navigation that follows both
+    the platform and the window width. Use when asked to make an app feel
+    native on iOS, to add Cupertino counterparts for Material widgets, or to
+    build adaptive navigation (bottom bar, tab bar, rail, sidebar) from one list
+    of destinations.
+  examplePrompt: "Make this app feel native on iOS and adapt its navigation to tablet and desktop windows"
+  instructions: |
+    1.  **Decide what to adapt**:
+        *   Flutter adapts some behavior to the platform on its own: scroll physics, page transitions, the back gesture, text editing and selection, and adaptive icons (`Icons.adaptive`). Do not re-implement these.
+        *   Flutter does not adapt design choices automatically. Navigation structure, page chrome, buttons, dialogs, sheets, and pickers stay Material unless the app chooses Cupertino widgets on Apple platforms.
+        *   Adapt controls users know from the OS and the navigation chrome first. Adapt styling only as far as it stays cohesive with the app's own branding.
+
+    2.  **Read the platform the testable way**:
+        *   Use `Theme.of(context).platform` (or `defaultTargetPlatform` below the Material layer). Do not use `Platform.isIOS` from `dart:io` for UI decisions: it throws on the web and cannot be overridden in tests.
+        *   Treat iOS and macOS as Apple platforms and everything else as Material, unless the app has its own desktop design.
+        *   Test both platforms in widget tests with `TargetPlatformVariant` or `debugDefaultTargetPlatformOverride`.
+
+    3.  **Use the adaptive constructors and Cupertino counterparts**:
+        *   Use the `.adaptive` constructors where they exist: `Switch`, `Slider`, `Checkbox`, `Radio`, `CircularProgressIndicator`, `RefreshIndicator`, and `AlertDialog` (with adaptive dialog actions).
+        *   Where no adaptive constructor exists, choose the Cupertino counterpart on Apple platforms: `CupertinoPageScaffold` and `CupertinoNavigationBar` for page chrome, `CupertinoButton` and `CupertinoButton.filled` for buttons, `showCupertinoDialog` and `showCupertinoModalPopup` with `CupertinoActionSheet` for dialogs and sheets, Cupertino pickers, `CupertinoTextField` or an adapted `TextField`, and `CupertinoListTile` for list rows.
+        *   Apply the choice through the whole flow, not only on the first screen. Detail, form, and confirmation screens need the same treatment. Audit every screen with a widget-pair checklist: `InkWell` or `ElevatedButton` -> `CupertinoButton`, `TextFormField` -> `CupertinoTextField`, `showModalBottomSheet` -> `showCupertinoModalPopup` + `CupertinoActionSheet`, `SliverAppBar` -> `CupertinoSliverNavigationBar`, `AppBar` -> `CupertinoNavigationBar`.
+        *   Keep platform checks in a few small adaptive widgets (for example one adaptive button, one adaptive page scaffold, one adaptive dialog helper) and reuse them. Share content and logic between platforms and do not fork whole screens.
+
+    4.  **Build navigation from one destination list**:
+        *   Define the top-level destinations once: a single list that holds each destination's label, icons, and first page. Map that list to the item type of every navigation widget (`NavigationDestination` for `NavigationBar`, `NavigationRailDestination` for `NavigationRail`, `BottomNavigationBarItem` for `CupertinoTabBar`, and the rows of a sidebar). Never repeat labels and icons per layout.
+        *   Choose the navigation widget from both the platform and the window width (`MediaQuery.sizeOf(context).width`), not from the device type:
+            *   Material, compact window: `NavigationBar`. Material, width of 600 logical pixels or more: `NavigationRail`.
+            *   Apple, compact window: `CupertinoTabBar`. Apple, wide window (every width from 600 logical pixels up): stay with an Apple pattern, a sidebar or a tab bar as the Apple Human Interface Guidelines describe, instead of falling back to a Material `NavigationRail` or drawer at any width (including medium widths between 600 and 1200 px). Flutter has no sidebar widget, so build one from Cupertino widgets (for example `CupertinoListTile` rows in a fixed-width column).
+        *   Change only the navigation chrome between these layouts. Build the tab content once and keep it mounted (see the `flutter-build-responsive-layout` skill for why state is lost otherwise), so switching tabs or resizing the window does not reset a tab.
+        *   Give each destination its own navigation stack so pushing a detail page keeps the tab bar or sidebar visible. With `go_router`, follow the `flutter-setup-declarative-routing` skill (`StatefulShellRoute.indexedStack`) and wrap its navigation shell in the adaptive chrome; do not repeat that skill's content here. Without a routing package, keep one `Navigator` per destination in an `IndexedStack`, each with a long-lived `GlobalKey`; `CupertinoTabView` is the Cupertino form of that per-tab navigator.
+
+    5.  **Link to the worked example**:
+        *   Link to `examples/adaptive_shell.dart` for the full tested adaptive shell (one destination list, one keyed body, four navigation layouts) instead of duplicating the full file in `SKILL.md`.
+        *   Add a short test snippet that uses `TargetPlatformVariant`, resizes with `tester.view.physicalSize`, and expects the open page to survive a tab switch and a resize.
+
+    6.  **Verify**:
+        *   Run the widget tests for both platforms and for a compact and a wide window.
+        *   Check each screen on an iOS target for leftover Material-only controls, and on Android for unchanged Material behavior.
+  resources:
+    - https://docs.flutter.dev/ui/adaptive-responsive/platform-adaptations
+    - https://docs.flutter.dev/ui/adaptive-responsive/general
+    - https://docs.flutter.dev/ui/adaptive-responsive/idioms
+    - https://docs.flutter.dev/ui/adaptive-responsive/best-practices
+    - https://docs.flutter.dev/ui/design/cupertino
+    - https://api.flutter.dev/flutter/foundation/defaultTargetPlatform.html
+    - https://api.flutter.dev/flutter/material/ThemeData/platform.html
+    - https://api.flutter.dev/flutter/material/AlertDialog/AlertDialog.adaptive.html
+    - https://api.flutter.dev/flutter/material/NavigationBar-class.html
+    - https://api.flutter.dev/flutter/material/NavigationRail-class.html
+    - https://api.flutter.dev/flutter/cupertino/CupertinoTabBar-class.html
+    - https://api.flutter.dev/flutter/cupertino/CupertinoTabScaffold-class.html
+    - https://api.flutter.dev/flutter/cupertino/CupertinoTabView-class.html
+    - https://api.flutter.dev/flutter/cupertino/CupertinoListTile-class.html
+    - https://api.flutter.dev/flutter/cupertino/CupertinoButton-class.html
+    - https://api.flutter.dev/flutter/widgets/IndexedStack-class.html
+    - https://api.flutter.dev/flutter/widgets/GlobalKey-class.html
+    - ../skills/flutter-build-platform-adaptive-ui/examples/adaptive_shell.dart
+  files:
+    - path: examples/adaptive_shell.dart
+      description: Complete tested adaptive navigation shell supporting Material/Cupertino and compact/wide layouts from one destination list.
