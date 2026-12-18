@@ -302,61 +302,75 @@ void main() {
       },
     );
 
-    test('passes companion files in update prompt', () async {
-      final inputData = [
-        {
-          'name': 'flutter-multi',
-          'description': 'Multi-file skill',
-          'resources': ['https://example.com/doc'],
-          'files': [
-            {'path': 'examples/demo.dart', 'description': 'Runnable demo.'},
-          ],
-        },
-      ];
-      inputYamlFile.writeAsStringSync(jsonEncode(inputData));
+    test(
+      'passes companion files in update prompt and warns on broken links',
+      () async {
+        final inputData = [
+          {
+            'name': 'flutter-multi',
+            'description': 'Multi-file skill',
+            'resources': ['https://example.com/doc'],
+            'files': [
+              {'path': 'examples/demo.dart', 'description': 'Runnable demo.'},
+            ],
+          },
+        ];
+        inputYamlFile.writeAsStringSync(jsonEncode(inputData));
 
-      final skillDir = Directory(p.join(tempDir.path, 'flutter-multi'))
-        ..createSync();
-      File(p.join(skillDir.path, 'SKILL.md')).writeAsStringSync('# Old\n');
+        final skillDir = Directory(p.join(tempDir.path, 'flutter-multi'))
+          ..createSync();
+        File(p.join(skillDir.path, 'SKILL.md')).writeAsStringSync('# Old\n');
+        File(p.join(skillDir.path, 'examples', 'demo.dart'))
+          ..createSync(recursive: true)
+          ..writeAsStringSync('void main() {}');
 
-      final geminiRequests = <String>[];
-      final mockClient = MockClient((request) async {
-        if (request.url.toString().startsWith('https://example.com')) {
-          return http.Response('<h1>Doc</h1>', 200);
-        }
-        if (request.url.toString().contains('generativelanguage')) {
-          geminiRequests.add(request.body);
-          return http.Response(
-            jsonEncode({
-              'candidates': [
-                {
-                  'content': {
-                    'parts': [
-                      {
-                        'text':
-                            '# Updated\n\nSee [demo](examples/demo.dart).\n',
-                      },
-                    ],
+        final logs = <String>[];
+        final sub = Logger.root.onRecord.listen((r) => logs.add(r.message));
+        addTearDown(sub.cancel);
+
+        final geminiRequests = <String>[];
+        final mockClient = MockClient((request) async {
+          if (request.url.toString().startsWith('https://example.com')) {
+            return http.Response('<h1>Doc</h1>', 200);
+          }
+          if (request.url.toString().contains('generativelanguage')) {
+            geminiRequests.add(request.body);
+            return http.Response(
+              jsonEncode({
+                'candidates': [
+                  {
+                    'content': {
+                      'parts': [
+                        {
+                          'text':
+                              '# Updated\n\nSee [demo](examples/demo.dart) and [bad](references/nope.md).\n',
+                        },
+                      ],
+                    },
                   },
-                },
-              ],
-            }),
-            200,
-          );
-        }
-        return http.Response('Not Found', 404);
-      });
+                ],
+              }),
+              200,
+            );
+          }
+          return http.Response('Not Found', 404);
+        });
 
-      final command = UpdateSkillCommand(
-        environment: {'GEMINI_API_KEY': 'test-key'},
-        httpClient: mockClient,
-        outputDir: tempDir,
-      );
-      runner.addCommand(command);
+        final command = UpdateSkillCommand(
+          environment: {'GEMINI_API_KEY': 'test-key'},
+          httpClient: mockClient,
+          outputDir: tempDir,
+        );
+        runner.addCommand(command);
 
-      await runner.run(['update-skill', inputYamlFile.path]);
+        await runner.run(['update-skill', inputYamlFile.path]);
 
-      expect(geminiRequests.single, contains('examples/demo.dart'));
-    });
+        expect(geminiRequests.single, contains('examples/demo.dart'));
+        expect(
+          logs,
+          contains(contains('Linked file does not exist: references/nope.md')),
+        );
+      },
+    );
   });
 }

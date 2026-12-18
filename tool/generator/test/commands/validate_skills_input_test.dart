@@ -259,5 +259,51 @@ void main() {
         ),
       );
     });
+
+    test('validates optional companion files field', () async {
+      final validContent = jsonEncode([
+        {
+          'name': 'flutter-test-skill',
+          'description': 'A Flutter test skill',
+          'resources': ['https://example.com/doc'],
+          'files': [
+            {
+              'path': 'examples/sample.dart',
+              'description': 'Complete runnable example.',
+            },
+          ],
+        },
+      ]);
+
+      await runValidation('flutter_skills.yaml', validContent);
+      expect(logs, isNot(contains('Configuration validation failed.')));
+
+      logs.clear();
+      final invalidContent = jsonEncode([
+        {
+          'name': 'flutter-test-skill',
+          'description': 'A Flutter test skill',
+          'resources': ['https://example.com/doc'],
+          'files': [
+            'not-a-map',
+            {'path': '../escape.md', 'description': ''},
+            {'path': 'examples/a.dart', 'description': 'First'},
+            {'path': 'examples/a.dart', 'description': 'Duplicate'},
+          ],
+        },
+      ]);
+
+      await runValidation('flutter_skills.yaml', invalidContent);
+      expect(
+        logs,
+        containsAll([
+          'Skill "flutter-test-skill" files[0] must be a map.',
+          'Skill "flutter-test-skill" files[1] path "../escape.md" must be a relative POSIX path inside the skill directory.',
+          'Skill "flutter-test-skill" files[1] is missing required non-empty string field "description".',
+          'Skill "flutter-test-skill" files[3] duplicates companion file path "examples/a.dart".',
+          'Configuration validation failed.',
+        ]),
+      );
+    });
   });
 }
