@@ -228,7 +228,8 @@
 - name: flutter-setup-declarative-routing
   description: Configure `MaterialApp.router` using a package like `go_router`
     for advanced URL-based navigation. Use when developing web applications or
-    mobile apps that require specific deep linking and browser history support.
+    mobile apps that require specific deep linking and browser history support,
+    or when routes must be guarded (for example pages for signed-in users).
   examplePrompt: "Set up GoRouter with paths for home, details, and settings"
   instructions: |
     1.  **Create a new Flutter application**:
@@ -254,6 +255,19 @@
         *   **For Android:**
             *   Web apps read the deep link path from the URL fragment by default, using the pattern `/#/path/to/app/screen`, but this can be changed by configuring the URL strategy.
             *   To configure your Android application to handle deep links, refer to the deep linking documentation.
+
+    5.  **Guard routes with a redirect that reacts to state changes**. Add a section on protecting routes (for example pages that need a signed-in user), written for any source of auth state:
+        *   Guard in the router, not in buttons or in each page. Deep links, typed web URLs, the browser's back and forward buttons, and restored navigation state open a page without passing through any button. The top-level `redirect` of `GoRouter` is called before every navigation.
+        *   Write the decision as a plain function of the current state and the requested location that returns the path to go to, or `null` to let the navigation through. A plain function can be unit tested without a router.
+        *   Protect by default: list the public paths, and treat every other path as protected, so that a new route is not left open by mistake.
+        *   Pass a `Listenable` that represents the state as `refreshListenable`. The router then runs the redirect again whenever it notifies, so signing out moves the user off a protected page and signing in moves them on, with no navigation call in the sign-in or sign-out code. For a `Stream`, write a small `ChangeNotifier` that listens to it and calls `notifyListeners()`, and cancel the subscription in `dispose`. `GoRouterRefreshStream` was removed from the package in version 5; do not use it.
+        *   Avoid redirect loops: never redirect from the sign-in path to itself, and return `null` when the user is already where they should be. `redirectLimit` (5 by default) only turns a loop into an error page.
+        *   Keep the page the user was going to. Put the requested location in a query parameter when redirecting to sign-in, and go back to it after sign-in. Accept only in-app paths from that parameter (it must start with a single `/`), so that a crafted link cannot send the user to another site.
+        *   Do not decide before the state is known. If the state loads asynchronously at startup, wait for it before creating the router or route to a splash page meanwhile.
+        *   A redirect guard hides pages; it does not protect data. The server must still check every request.
+        *   `onEnter` (go_router 16.3.0 and later) is a second kind of top-level guard that can block a navigation without going anywhere else. It runs before `redirect`, once per navigation. `redirect` remains supported and is the simpler choice for sending signed-out users to a sign-in page.
+        *   State which versions the section was checked against: go_router 18.2.0 (the latest on pub.dev when written). `redirect` with `refreshListenable` has had this form since version 5.
+        *   Reproduce the guard from the `auth_guard.dart` resource and a shortened version of `auth_guard_test.dart`. Both have been run. Do not add a Material import to this example; it needs only `package:flutter/widgets.dart` and `package:go_router/go_router.dart`.
   resources:
     - https://docs.flutter.dev/cookbook/animation/page-route-animation
     - https://docs.flutter.dev/cookbook/effects/nested-nav
@@ -285,6 +299,16 @@
     - https://pub.dev/documentation/go_router/latest/topics/Type-safe%20routes-topic.html
     - https://pub.dev/documentation/go_router/latest/topics/Upgrading-topic.html
     - https://pub.dev/documentation/go_router/latest/topics/Web-topic.html
+    - https://pub.dev/documentation/go_router/latest/go_router/GoRouter-class.html
+    - https://raw.githubusercontent.com/flutter/packages/refs/heads/main/packages/go_router/example/lib/redirection.dart
+    - https://raw.githubusercontent.com/flutter/packages/refs/heads/main/packages/go_router/example/lib/async_redirection.dart
+    - ../skills/flutter-setup-declarative-routing/examples/auth_guard.dart
+    - ../skills/flutter-setup-declarative-routing/examples/auth_guard_test.dart
+  files:
+    - path: examples/auth_guard.dart
+      description: Tested GoRouter redirect guard with refreshListenable and validated return-path preservation.
+    - path: examples/auth_guard_test.dart
+      description: Unit and widget tests covering the redirect guard and auth-state refresh behavior.
 - name: flutter-add-widget-test
   description: Implement a component-level test using `WidgetTester` to verify
     UI rendering and user interactions (tapping, scrolling, entering text). Use
