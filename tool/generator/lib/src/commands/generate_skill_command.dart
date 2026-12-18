@@ -70,6 +70,7 @@ class GenerateSkillCommand extends BaseSkillCommand {
         skill.name,
         skill.description,
         instructions: skill.instructions,
+        companionFiles: skill.files,
         thinkingBudget: thinkingBudget,
       );
 

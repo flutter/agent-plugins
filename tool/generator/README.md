@@ -142,7 +142,14 @@ The default configuration file is located at `resources/flutter_skills.yaml`. It
     - https://docs.flutter.dev/ui/widgets/layout
     - https://docs.flutter.dev/ui/layout
     - ../packages/flutter/lib/src/widgets/layout.md
+  files: # Optional companion files stored in skills/<name>/
+    - path: examples/responsive_grid.dart
+      description: Runnable example of a responsive grid layout.
+    - path: references/constraints.md
+      description: Detailed constraint rules for custom RenderObjects.
 ```
+
+To add companion files, such as code snippets or additional Markdown instructions, make sure you create the `skills/<name>/` directory first and put the companion files there before you run the generator. During `generate-skill` and `update-skill`, the generator lists these files in the prompt so `SKILL.md` can link to them.
 
 ### Adding, Renaming, or Deleting Skills
 
