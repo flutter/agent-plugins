@@ -70,7 +70,7 @@ Follow this workflow to prevent UI elements from stretching unnaturally on large
 Demonstrates switching between a mobile and desktop layout based on available width.
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 const double largeScreenMinWidth = 600.0;
 
@@ -110,7 +110,7 @@ class AdaptiveLayout extends StatelessWidget {
 Demonstrates preventing a widget from consuming all horizontal space.
 
 ```dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ConstrainedContent extends StatelessWidget {
   const ConstrainedContent({super.key});

@@ -64,19 +64,17 @@ output-localization-file: app_localizations.dart
 ```
 
 ### 4. Configure the App Entry Point
-Import the generated localizations directly from your project's source directory (e.g., `lib/l10n`). Never import it from `package:flutter_gen/...`. Import the `flutter_localizations` library. Inject the delegates and supported locales into your `MaterialApp` or `CupertinoApp`.
+Import the generated localizations directly from your project's source directory (e.g., `lib/l10n`). Never import it from `package:flutter_gen/...`. Import `package:material_ui/material_ui.dart` (or `package:cupertino_ui/cupertino_ui.dart` for a `CupertinoApp`) in your `main.dart`, and pass `GlobalMaterialLocalizations.delegates` (which bundles the Material, Cupertino, and Widgets delegates) or `GlobalCupertinoLocalizations.delegates` into `localizationsDelegates` rather than importing Material or Cupertino delegates from `flutter_localizations`. If you also need `GlobalWidgetsLocalizations` directly alongside `material_ui` or `cupertino_ui`, use `import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;` to avoid an `ambiguous_import` conflict.
 
 ```dart
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'l10n/app_localizations.dart'; // Import directly from the source tree
 
 // ... inside build method
 return MaterialApp(
   localizationsDelegates: const [
     AppLocalizations.delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
+    ...GlobalMaterialLocalizations.delegates,
   ],
   supportedLocales: const [
     Locale('en'), // English
@@ -184,7 +182,7 @@ use-escaping: true
 
 ### Complete Widget Implementation
 ```dart
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import '../l10n/app_localizations.dart'; // Adjust relative path to your arb-dir
 
 class GreetingWidget extends StatelessWidget {
