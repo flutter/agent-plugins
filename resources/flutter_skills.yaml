@@ -54,9 +54,12 @@
   - https://docs.flutter.dev/testing/plugins-in-tests
   - https://docs.flutter.dev/testing/testing-plugins
 - name: flutter-fix-layout-issues
-  description: Fixes Flutter layout errors (overflows, unbounded constraints)
-    using Dart and Flutter MCP tools. Use when addressing "RenderFlex overflowed",
-    "Vertical viewport was given unbounded height", or similar layout issues.
+  description: Finds and fixes Flutter layout errors (overflows, unbounded
+    constraints) using a widget-test layout sweep and the Dart and Flutter MCP
+    tools. Use when addressing "RenderFlex overflowed", "Vertical viewport was
+    given unbounded height", or similar layout issues, or when asked to find
+    every layout issue across screens, dialogs, small windows, large text, or
+    an open keyboard.
   examplePrompt: "Fix the overflow error on the profile page when the keyboard is visible"
   instructions: |
     1.  **Identify the Layout Error:**
@@ -82,22 +85,57 @@
         *   **For "RenderBox was not laid out"**: The solution involves providing more information to Flutter about how to constrain the widgets. Understanding how constraints work in Flutter is crucial.
         *   **For "Incorrect use of ParentData widget"**: The fix is to place the `ParentDataWidget` inside its expected parent widget.
 
-    4.  **Review and Refine:**
-        *   Compare your code to working examples if available.
-        *   Use automatic reformatting support in your Flutter editor.
-        *   Leverage Flutter's hot reload feature to accelerate development and see changes quickly.
+    4.  **Find every occurrence before fixing (layout sweep):**
+        *   A reported overflow is rarely the only one. Treat "some views overflow" as a request to audit the whole app, not to patch the first error found.
+        *   List every surface the app can show: each route, plus the transient ones (dialogs, bottom sheets, menus, snackbars, banners) and the loading, empty, and error states. Include surfaces that only appear after several steps, such as a confirmation dialog at the end of a flow. Read the navigation code and every `showDialog`, `showModalBottomSheet`, and similar call to build the list.
+        *   Lay out each surface under the conditions that take space away: a narrow window (320 logical pixels wide), landscape, large system text (2.0x is the Android maximum and about 3.1x is the largest iOS accessibility size), the on-screen keyboard open, and combinations of these. Also use realistic long content (long names, large numbers, longer translations).
+        *   Automate this with the layout sweep helper in `assets/layout_sweep.dart`. Link to that companion file instead of duplicating its full source in `SKILL.md`, and show one short usage example: one `testWidgets` per surface, whose `pumpScreen` callback pumps the app and navigates to the surface, followed by `expect(failures, isEmpty, reason: failures.join('\n'))`.
+        *   Explain how the helper works so it can be adapted: it sets `tester.view.physicalSize`, `tester.view.devicePixelRatio`, `tester.view.viewInsets` (the keyboard), and `tester.platformDispatcher.textScaleFactorTestValue`, collects errors through `FlutterError.onError` so that one overflow does not hide the next, and resets everything in `addTearDown`.
+        *   Each reported line names the scenario, the error, and the widget's source location. Group the lines by source location: one widget usually fails in several scenarios.
+        *   Run `flutter test` in the foreground with a per-test timeout (for example `flutter test --timeout 30s`) rather than as a background task so a hung animation or pump never stalls the run.
+
+    5.  **Inspect a running app with the Dart MCP server (when it is available):**
+        *   Run the app in debug mode (pass `--print-dtd` to `flutter run`), then connect with the `dtd` tool.
+        *   Navigate to each surface and call `get_runtime_errors` to read the layout errors the running app has reported.
+        *   Use `widget_inspector` to look at the failing widget's parent chain, constraints, and size (ask for a summary tree first; full trees are large).
+        *   After a fix, call `hot_reload` and then `get_runtime_errors` again to confirm the error is gone.
+        *   Use the widget-test sweep for coverage and the MCP tools to understand a single failure. Without an MCP server, the sweep and the console output of `flutter run` or `flutter test` give the same error text.
+
+    6.  **Choose a fix that keeps content readable and reachable:**
+        *   Text next to other widgets in a `Row`: wrap the text in `Expanded` or `Flexible` so it wraps. Add `maxLines` with `TextOverflow.ellipsis` only where truncating is acceptable (for example a title that is shown in full elsewhere).
+        *   A row of controls that cannot shrink (buttons, chips): use `Wrap`, or `OverflowBar` for dialog actions, so they move to the next line when space is short.
+        *   Content taller than the space left (forms, dialogs, sheets, anything shown with the keyboard open or in landscape): make it scrollable with `SingleChildScrollView` or a `ListView`. For `AlertDialog`, set `scrollable: true`. Keep `Scaffold.resizeToAvoidBottomInset` at its default so the body shrinks above the keyboard.
+        *   Fixed heights or widths around text: replace them with minimum constraints or padding so the box grows with the text.
+        *   Do not hide the problem: do not clamp or ignore the system text scale, shrink body text with `FittedBox`, clip the overflow, or remove content. The UI must stay legible and usable at very large text and display scales.
+        *   Change only the layout cause. Keep the widget's content, order, and behavior the same at normal sizes.
+
+    7.  **Verify and keep the check:**
+        *   Re-run the sweep until every surface reports no errors, then run `flutter analyze` and the existing tests.
+        *   Keep the sweep tests in `test/` so the layouts stay fixed.
+        *   Use hot reload while iterating on a single fix.
   resources:
     - https://raw.githubusercontent.com/dart-lang/ai/refs/heads/main/pkgs/dart_mcp_server/README.md
+    - https://docs.flutter.dev/cookbook/testing/widget/orientation
     - https://docs.flutter.dev/get-started/fundamentals/layout
     - https://docs.flutter.dev/release/breaking-changes/layout-builder-optimization
     - https://docs.flutter.dev/testing/common-errors
     - https://docs.flutter.dev/testing/errors
     - https://docs.flutter.dev/tools/devtools/inspector
-    - https://docs.flutter.dev/tools/devtools/legacy-inspector
     - https://docs.flutter.dev/tools/flutter-fix
+    - https://docs.flutter.dev/ui/accessibility
     - https://docs.flutter.dev/ui/layout
     - https://docs.flutter.dev/ui/layout/constraints
     - https://docs.flutter.dev/ui/layout/tutorial
+    - https://api.flutter.dev/flutter/flutter_test/TestFlutterView-class.html
+    - https://api.flutter.dev/flutter/flutter_test/TestPlatformDispatcher/textScaleFactorTestValue.html
+    - https://api.flutter.dev/flutter/widgets/MediaQueryData/viewInsets.html
+    - https://api.flutter.dev/flutter/material/Scaffold/resizeToAvoidBottomInset.html
+    - https://api.flutter.dev/flutter/material/AlertDialog/scrollable.html
+    - https://api.flutter.dev/flutter/widgets/OverflowBar-class.html
+    - ../skills/flutter-fix-layout-issues/assets/layout_sweep.dart
+  files:
+    - path: assets/layout_sweep.dart
+      description: Reusable widget-test layout sweep helper covering narrow screens, landscape, large text scales, and open keyboard.
 - name: flutter-add-widget-preview
   description: Adds interactive widget previews to the project using the
     previews.dart system. Use when creating new UI components or updating
