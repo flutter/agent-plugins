@@ -100,7 +100,7 @@ class _FirebaseUploadHandle implements UploadHandle {
       .map((snapshot) => snapshot.bytesTransferred / snapshot.totalBytes)
       // Failure and cancel also arrive here as errors. [result] reports
       // them, so they are dropped from the progress stream.
-      .handleError((Object _) {}, test: (error) => error is FirebaseException);
+      .handleError((Object _) {});
 
   @override
   late final Future<UploadResult> result = _waitForResult();
@@ -183,10 +183,13 @@ class UploadController extends ChangeNotifier {
     final progress = handle.progress.listen(
       (fraction) => _set(UploadInProgress(fraction)),
     );
-    final result = await handle.result;
-    await progress.cancel();
-    _handle = null;
-    _set(UploadFinished(result));
+    try {
+      final result = await handle.result;
+      _set(UploadFinished(result));
+    } finally {
+      await progress.cancel();
+      _handle = null;
+    }
   }
 
   Future<void> cancel() async => _handle?.cancel();
