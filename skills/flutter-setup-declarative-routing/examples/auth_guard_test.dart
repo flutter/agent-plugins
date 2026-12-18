@@ -40,6 +40,11 @@ void main() {
       expect(go('/sign-in?from=%2F%2Fevil.example', signedIn: true), '/');
     });
 
+    test('a malformed destination is ignored without crashing', () {
+      expect(go('/sign-in?from=%', signedIn: true), '/');
+      expect(go('/sign-in?from=%G', signedIn: true), '/');
+    });
+
     test('a signed-in user is not redirected elsewhere', () {
       expect(go('/orders/7', signedIn: true), isNull);
     });

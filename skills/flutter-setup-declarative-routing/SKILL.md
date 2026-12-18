@@ -258,7 +258,9 @@ String? _inAppPath(String? from) {
   if (from == null || !from.startsWith('/') || from.startsWith('//')) {
     return null;
   }
-  return Uri.parse(from).path == signInPath ? null : from;
+  final uri = Uri.tryParse(from);
+  if (uri == null || uri.path == signInPath) return null;
+  return from;
 }
 
 /// Builds the router. [auth] tells it when to run [authRedirect] again and
