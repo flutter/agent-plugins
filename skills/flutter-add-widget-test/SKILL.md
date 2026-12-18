@@ -230,7 +230,7 @@ class _TodoScreenState extends State<TodoScreen> {
                       final todo = _todos[index];
                       return Dismissible(
                         key: TodoKeys.itemRow(todo.id),
-                        onDismissed: (_) => setState(() => _todos.removeAt(index)),
+                        onDismissed: (_) => setState(() => _todos.remove(todo)),
                         child: ListTile(title: Text(todo.title)),
                       );
                     },
