@@ -431,3 +431,68 @@
     - https://docs.flutter.dev/cookbook/networking/update-data
     - https://docs.flutter.dev/data-and-backend/serialization
     - https://docs.flutter.dev/data-and-backend/serialization/json
+
+- name: flutter-persist-local-data
+  description: Saves simple app state on the device with `shared_preferences`
+    and restores it at startup, so that settings, drafts, or a small list
+    survive a restart. Use when asked to remember, persist, save, or restore
+    app state locally, or when migrating away from the legacy
+    `SharedPreferences.getInstance()` API.
+  examplePrompt: "Remember the user's favorites so they are still there after the app restarts"
+  instructions: |
+    1.  **Check that key-value storage fits the data**:
+        *   `shared_preferences` stores `int`, `double`, `bool`, `String`, and `List<String>`. It suits settings and small pieces of state. The package says writes are not guaranteed to reach disk and that it must not be used for critical data.
+        *   Large or relational data belongs in a database or files (see the Flutter guide to choosing a database). Secrets such as auth tokens and API keys belong in platform secure storage (see the `flutter-store-secrets-securely` skill), never in preferences.
+        *   Add the package with `flutter pub add shared_preferences`.
+
+    2.  **Use the current API**:
+        *   The package README calls `SharedPreferences.getInstance()` a legacy API that will be deprecated, and recommends `SharedPreferencesAsync` or `SharedPreferencesWithCache` for new code (available since 2.3.0).
+        *   Use `SharedPreferencesAsync` when the app loads the values once into its own in-memory state. Every call goes to the platform, so there is no cache to go stale.
+        *   Use `SharedPreferencesWithCache` (created with `await SharedPreferencesWithCache.create(cacheOptions: SharedPreferencesWithCacheOptions(allowList: {...}))`) when many places need synchronous reads. Always pass an `allowList` of the app's keys.
+        *   In an existing app, keep using whichever API already wrote the data, or run the package's `migrateLegacySharedPreferencesToSharedPreferencesAsyncIfNecessary` utility once at startup before switching. The legacy API stores keys with a `flutter.` prefix and, on Android, in a different backend, so the new APIs do not see old values without the migration. The migration copies values and does not delete the old ones.
+
+    3.  **Keep storage behind one class**:
+        *   Put the keys, the stored format, and the plugin calls in one store (service) class. State classes and widgets depend on that class, not on the plugin, following the Flutter architecture guide.
+        *   For anything more than a flag, store one JSON string under a versioned key (for example `favorites.v1`) and validate its shape when reading.
+        *   Reading must tolerate missing, malformed, or outdated data and return a default. A typed getter throws `TypeError` when the stored value has another type, and `jsonDecode` throws `FormatException`.
+
+    4.  **Restore before the first frame**:
+        *   In `main()`, call `WidgetsFlutterBinding.ensureInitialized()`, await the load, and only then call `runApp`. Otherwise the first frame shows default state and then jumps to the restored state.
+        *   If loading can be slow, render an explicit loading state instead. Do not show defaults as if they were the saved state.
+        *   Do not write to storage before the first load has finished. An early save would overwrite the saved data with defaults.
+        *   If reading fails, start with defaults instead of blocking the app.
+
+    5.  **Save on every change**:
+        *   Route every mutation of the persisted state through one private method that notifies listeners and schedules a save. A mutation that bypasses it (clear, remove, reorder, an undo) is the usual way saved state goes stale.
+        *   Save when the state changes. Do not wait for `dispose` or for the app to go to the background; the process can be killed without either happening.
+        *   When a `StatefulWidget` listens to the controller with `addListener`, register a named method tear-off (`controller.addListener(_onChanged)`) and remove it in `dispose()` (`controller.removeListener(_onChanged)`), or use `ListenableBuilder`. Never pass an anonymous closure to `addListener`: it cannot be removed and leaks the callback.
+
+    6.  **Keep writes in order and handle failure**:
+        *   Every write returns a `Future`. Starting a second write before the first finishes gives no ordering guarantee, so an older snapshot can land last. Chain saves so that only one runs at a time and each writes the latest state.
+        *   Catch `Exception` around writes (platform failures surface as `PlatformException`) and expose the failure as state the UI can show. Keep the in-memory state, so the next successful save recovers. Do not catch `Error`.
+
+    7.  **Test with the in-memory platform**:
+        *   For the current APIs set `SharedPreferencesAsyncPlatform.instance = InMemorySharedPreferencesAsync.empty()` (or `.withData({...})`) in `setUp`, before creating `SharedPreferencesAsync` or calling `SharedPreferencesWithCache.create`. Add `shared_preferences_platform_interface` as a dev dependency for these imports.
+        *   `SharedPreferences.setMockInitialValues` only affects the legacy API.
+        *   Test a restart: change state, wait for the save, build a new controller on the same storage, and expect the state back. Also test malformed stored data, and a store whose writes fail or are slow (the in-memory platform never fails, so subclass or fake the store class).
+
+    8.  **Include the worked example**:
+        *   Reproduce the store and controller from the `favorites.dart` resource as the skill's main example, and a shortened version of `favorites_test.dart`. Both have been run. Show the `main()` that loads before `runApp`.
+        *   Do not import a Material or Cupertino library in the examples; they need only `package:flutter/foundation.dart` and `package:flutter/widgets.dart`.
+  resources:
+    - https://pub.dev/packages/shared_preferences
+    - https://raw.githubusercontent.com/flutter/packages/refs/heads/main/packages/shared_preferences/shared_preferences/README.md
+    - https://pub.dev/documentation/shared_preferences/latest/shared_preferences/SharedPreferencesAsync-class.html
+    - https://pub.dev/documentation/shared_preferences/latest/shared_preferences/SharedPreferencesWithCache-class.html
+    - https://pub.dev/documentation/shared_preferences_platform_interface/latest/in_memory_shared_preferences_async/InMemorySharedPreferencesAsync-class.html
+    - https://docs.flutter.dev/cookbook/persistence/key-value
+    - https://docs.flutter.dev/app-architecture/design-patterns/key-value-data
+    - https://docs.flutter.dev/data-and-backend/persistence/choose-a-database
+    - https://api.flutter.dev/flutter/widgets/WidgetsFlutterBinding/ensureInitialized.html
+    - ../skills/flutter-persist-local-data/examples/favorites.dart
+    - ../skills/flutter-persist-local-data/examples/favorites_test.dart
+  files:
+    - path: examples/favorites.dart
+      description: Tested SharedPreferencesAsync store and controller with serialized writes and startup restoration.
+    - path: examples/favorites_test.dart
+      description: Unit tests using InMemorySharedPreferencesAsync covering restart, malformed data, and write failures.
