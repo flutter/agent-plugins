@@ -165,7 +165,14 @@ class FavoritesController extends ChangeNotifier {
   final Set<String> _ids = {};
   bool _loaded = false;
   bool _saveFailed = false;
+  bool _disposed = false;
   Future<void> _lastSave = Future.value();
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 
   Set<String> get ids => Set.unmodifiable(_ids);
 
@@ -182,6 +189,7 @@ class FavoritesController extends ChangeNotifier {
     } on Exception {
       // Storage is unreadable. Start empty rather than block the app.
     }
+    if (_disposed) return;
     _loaded = true;
     notifyListeners();
   }
@@ -214,6 +222,7 @@ class FavoritesController extends ChangeNotifier {
     } on Exception {
       failed = true;
     }
+    if (_disposed) return;
     if (failed != _saveFailed) {
       _saveFailed = failed;
       notifyListeners();
