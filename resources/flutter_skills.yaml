@@ -181,7 +181,8 @@
 - name: flutter-build-responsive-layout
   description: Use `LayoutBuilder`, `MediaQuery`, or `Expanded/Flexible` to
     create a layout that adapts to different screen sizes. Use when you need the
-    UI to look good on both mobile and tablet/desktop form factors.
+    UI to look good on both mobile and tablet/desktop form factors, or when a
+    layout switches at a width breakpoint and must keep its state.
   examplePrompt: "Make the home screen responsive so it displays a grid on tablets and a list on phones"
   instructions: |
     1.  **Determine the available space**:
@@ -209,6 +210,14 @@
         *   If screen orientation must be locked (though generally discouraged), use the `Display API` to get physical screen dimensions instead of `MediaQuery`. The `Display API` is useful in situations where `MediaQuery` might not receive the larger window size due to compatibility modes.
         *   Android and Flutter design guidance recommends not locking screen orientation. Android large format tiers require both portrait and landscape support.
         *   Support a variety of input devices, including basic mice, trackpads, and keyboard shortcuts.
+
+    5.  **Keep state when the layout switches at a breakpoint**:
+        *   Follow the documented order: abstract the data both layouts share, measure the window, then branch. Material guidance is a bottom navigation bar below 600 logical pixels of width and a navigation rail from 600.
+        *   Change only the surrounding chrome at a breakpoint. The content must be the same widget in both layouts, so that resizing the window, rotating, or folding the device does not reset what the user was doing.
+        *   State is lost when a widget moves to a different place in the tree. Do not build the content separately inside the narrow branch and the wide branch. Build it once and pass it to whichever layout is shown, and give it a `GlobalKey` when its parent changes, so Flutter moves it instead of recreating it.
+        *   Use `PageStorageKey` on scrollables that do get rebuilt, so their scroll offset is restored.
+        *   Verify with a widget test: navigate somewhere, resize the test view across the breakpoint with `tester.view.physicalSize`, and expect the same page to still be shown.
+        *   Keep this skill about window size. For navigation that also differs by platform (Material on Android, Cupertino on iOS) use the `flutter-build-platform-adaptive-ui` skill, and for a separate navigation stack per tab use the `flutter-setup-declarative-routing` skill. Mention both by name and do not repeat their content.
   resources:
     - https://docs.flutter.dev/cookbook/design/orientation
     - https://docs.flutter.dev/get-started/fundamentals/layout
@@ -225,6 +234,8 @@
     - https://docs.flutter.dev/ui/layout/constraints
     - https://docs.flutter.dev/ui/layout/tutorial
     - https://docs.flutter.dev/ui/widgets/layout
+    - https://api.flutter.dev/flutter/widgets/GlobalKey-class.html
+    - https://api.flutter.dev/flutter/widgets/PageStorageKey-class.html
 - name: flutter-setup-declarative-routing
   description: Configure `MaterialApp.router` using a package like `go_router`
     for advanced URL-based navigation. Use when developing web applications or
