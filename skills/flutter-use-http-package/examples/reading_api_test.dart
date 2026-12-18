@@ -9,6 +9,21 @@ import 'package:test/test.dart';
 import 'reading_api.dart';
 
 void main() {
+  test('a valid 2xx response parses into a Reading', () async {
+    final api = ReadingApi(
+      MockClient((request) async {
+        expect(request.method, 'GET');
+        return http.Response('{"id": "r1", "status": "accepted"}', 200);
+      }),
+      host: 'api.example.com',
+      token: 'test-token',
+    );
+
+    final reading = await api.fetchReading('r1');
+    expect(reading.id, 'r1');
+    expect(reading.status, ReadingStatus.accepted);
+  });
+
   test('a server error on submit is reported and not retried', () async {
     var calls = 0;
     final api = ReadingApi(
@@ -42,6 +57,32 @@ void main() {
     await expectLater(
       api.submitReading(deviceId: 'd7', celsius: 21.5),
       throwsA(isA<RequestTimeoutException>()),
+    );
+  });
+
+  test('a client exception is reported as a NetworkException', () async {
+    final api = ReadingApi(
+      MockClient((request) async => throw http.ClientException('offline')),
+      host: 'api.example.com',
+      token: 'test-token',
+    );
+
+    await expectLater(
+      api.submitReading(deviceId: 'd7', celsius: 21.5),
+      throwsA(isA<NetworkException>()),
+    );
+  });
+
+  test('malformed JSON is reported as a BadResponseException', () async {
+    final api = ReadingApi(
+      MockClient((request) async => http.Response('not json', 200)),
+      host: 'api.example.com',
+      token: 'test-token',
+    );
+
+    await expectLater(
+      api.submitReading(deviceId: 'd7', celsius: 21.5),
+      throwsA(isA<BadResponseException>()),
     );
   });
 }

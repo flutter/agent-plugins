@@ -102,8 +102,13 @@ class ReadingApi {
   );
 
   /// Fetches the current state of a reading. Retried on transient failures.
-  Future<Reading> fetchReading(String id) =>
-      _send('GET', 'readings/$id', retry: true, parse: Reading.fromJson);
+  Future<Reading> fetchReading(String id, {Future<void>? cancel}) => _send(
+    'GET',
+    'readings/$id',
+    retry: true,
+    cancel: cancel,
+    parse: Reading.fromJson,
+  );
 
   /// Corrects the value of a reading.
   Future<Reading> correctReading(String id, {required double celsius}) => _send(
@@ -118,14 +123,33 @@ class ReadingApi {
       _send('DELETE', 'readings/$id', retry: true, parse: (_) {});
 
   /// Polls until the server has accepted or rejected the reading.
+  ///
+  /// Pass [cancel] to stop polling when the caller no longer needs the result.
   Future<Reading> waitUntilProcessed(
     String id, {
     Duration interval = const Duration(seconds: 2),
     int maxAttempts = 15,
+    Future<void>? cancel,
   }) async {
+    var cancelled = false;
+    if (cancel != null) {
+      unawaited(cancel.then((_) => cancelled = true));
+    }
     for (var attempt = 0; attempt < maxAttempts; attempt++) {
-      if (attempt > 0) await Future<void>.delayed(interval);
-      final reading = await fetchReading(id);
+      if (cancelled) {
+        throw RequestTimeoutException('Polling cancelled for reading $id');
+      }
+      if (attempt > 0) {
+        if (cancel != null) {
+          await Future.any<void>([Future<void>.delayed(interval), cancel]);
+        } else {
+          await Future<void>.delayed(interval);
+        }
+        if (cancelled) {
+          throw RequestTimeoutException('Polling cancelled for reading $id');
+        }
+      }
+      final reading = await fetchReading(id, cancel: cancel);
       if (reading.status != ReadingStatus.pending) return reading;
     }
     throw RequestTimeoutException('Reading $id is still pending');
@@ -139,18 +163,28 @@ class ReadingApi {
     String path, {
     Object? body,
     bool retry = false,
+    Future<void>? cancel,
     required T Function(Object? json) parse,
   }) async {
-    // Completing this future aborts the request, which is how a timeout
-    // actually stops the transfer.
-    final timedOut = Completer<void>();
-    final timer = Timer(_timeout, timedOut.complete);
+    // Completing this future aborts the request, which stops the transfer on
+    // timeout or caller cancellation.
+    final aborted = Completer<void>();
+    final timer = Timer(_timeout, () {
+      if (!aborted.isCompleted) aborted.complete();
+    });
+    if (cancel != null) {
+      unawaited(
+        cancel.then((_) {
+          if (!aborted.isCompleted) aborted.complete();
+        }),
+      );
+    }
 
     final request =
         http.AbortableRequest(
             method,
             Uri.https(_host, '/v1/$path'),
-            abortTrigger: timedOut.future,
+            abortTrigger: aborted.future,
           )
           ..headers['Accept'] = 'application/json'
           ..headers['Authorization'] = 'Bearer $_token';
