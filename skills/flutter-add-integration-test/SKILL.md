@@ -2,95 +2,231 @@
 name: flutter-add-integration-test
 description: Configures Flutter Driver for app interaction and converts MCP actions into permanent integration tests. Use when adding integration testing to a project, exploring UI components via MCP, or automating user flows with the integration_test package.
 metadata:
-  model: models/gemini-3.1-pro-preview
-  last_modified: Tue, 21 Apr 2026 18:29:20 GMT
+  model: models/gemini-4-neon
+  last_modified: Mon, 14 Dec 2026 15:47:57 GMT
 ---
-# Implementing Flutter Integration Tests
+# Writing Flutter Integration Tests
 
 ## Contents
+
 - [Project Setup and Dependencies](#project-setup-and-dependencies)
-- [Interactive Exploration via MCP](#interactive-exploration-via-mcp)
-- [Test Authoring Guidelines](#test-authoring-guidelines)
-- [Execution and Profiling](#execution-and-profiling)
-- [Workflow: End-to-End Integration Testing](#workflow-end-to-end-integration-testing)
+- [Interactive Exploration with Dart MCP Server](#interactive-exploration-with-dart-mcp-server)
+- [Writing Integration Tests](#writing-integration-tests)
+- [Running Integration Tests](#running-integration-tests)
+- [Performance Profiling](#performance-profiling)
+- [Workflow: Adding and Verifying an Integration Test](#workflow-adding-and-verifying-an-integration-test)
 - [Examples](#examples)
 
 ## Project Setup and Dependencies
 
-Configure the project to support integration testing and Flutter Driver extensions.
+1. Add `integration_test` from the Flutter SDK as a `dev_dependency`:
 
-1. Add required development dependencies to `pubspec.yaml`:
    ```bash
    flutter pub add 'dev:integration_test:{"sdk":"flutter"}'
-   flutter pub add 'dev:flutter_test:{"sdk":"flutter"}'
    ```
-2. Enable the Flutter Driver extension in your application entry point (typically `lib/main.dart` or a dedicated `lib/main_test.dart`):
-   - Import `package:flutter_driver/driver_extension.dart`.
-   - Call `enableFlutterDriverExtension();` before `runApp()`.
-3. Add `Key` parameters (e.g., `ValueKey('login_button')`) to critical widgets in the application code to ensure reliable targeting during tests.
 
-## Interactive Exploration via MCP
+2. Verify `flutter_test` is also present under `dev_dependencies` in `pubspec.yaml`:
 
-Use the Dart/Flutter MCP server tools to interactively explore and manipulate the application state before writing static tests.
+   ```yaml
+   dev_dependencies:
+     flutter_test:
+       sdk: flutter
+     integration_test:
+       sdk: flutter
+   ```
 
-- **Launch**: Execute `launch_app` with `target: "lib/main_test.dart"` to start the application and acquire the DTD URI.
-- **Inspect**: Execute `get_widget_tree` to discover available `Key`s, `Text` nodes, and widget `Type`s.
-- **Interact**: Execute `tap`, `enter_text`, and `scroll` to simulate user flows.
-- **Wait**: Always execute `waitFor` or verify state with `get_health` when navigating or triggering animations.
-- **Troubleshoot Unmounted Widgets**: If a widget is not found in the tree, it may be lazily loaded in a `SliverList` or `ListView`. Execute `scroll` or `scrollIntoView` to force the widget to mount before interacting with it.
+3. Create an `integration_test/` directory at the project root (or in `example/` when testing a Flutter plugin) and add test files named `<name>_test.dart`.
+4. **Do not** add `enableFlutterDriverExtension()` to `lib/main.dart` for `integration_test` suites. The `integration_test` package runs without the Flutter Driver extension.
+5. Only create `test_driver/integration_test.dart` if running tests in a web browser via `flutter drive` (or `test_driver/perf_driver.dart` when capturing performance timelines).
 
-## Test Authoring Guidelines
+### Guarding Flutter Driver for Interactive MCP Sessions
 
-Structure integration tests using the `flutter_test` API paradigm. 
+If driving a live app through the Dart MCP server's `flutter_driver_command` tool, guard `enableFlutterDriverExtension()` behind a compile-time define so release builds never include it:
 
-- Create a dedicated `integration_test/` directory at the project root.
-- Name all test files using the `<name>_test.dart` convention.
-- Initialize the binding by calling `IntegrationTestWidgetsFlutterBinding.ensureInitialized();` at the start of `main()`.
-- Load the application UI using `await tester.pumpWidget(MyApp());`.
-- Trigger frames and wait for animations to complete using `await tester.pumpAndSettle();` after interactions like `tester.tap()`.
-- Assert widget visibility using `expect(find.byKey(ValueKey('foo')), findsOneWidget);` or `findsNothing`.
-- Scroll to specific off-screen widgets using `await tester.scrollUntilVisible(itemFinder, 500.0, scrollable: listFinder);`.
+```dart
+// lib/main.dart
+import 'package:flutter/widgets.dart';
+import 'package:flutter_driver/driver_extension.dart';
 
-**Conditional Logic for Legacy `flutter_driver`:**
-- If maintaining or migrating legacy `flutter_driver` tests, use `driver.waitFor()`, `driver.waitForAbsent()`, `driver.tap()`, and `driver.scroll()` instead of the `WidgetTester` APIs.
+import 'app.dart';
 
-## Execution and Profiling
+void main() {
+  if (const bool.fromEnvironment('ENABLE_FLUTTER_DRIVER')) {
+    enableFlutterDriverExtension();
+  }
+  runApp(const MyApp());
+}
+```
 
-Execute tests using the `flutter drive` command. Require a host driver script located in `test_driver/integration_test.dart` that calls `integrationDriver()`.
+Launch with `--dart-define=ENABLE_FLUTTER_DRIVER=true`. Because `bool.fromEnvironment` resolves at compile time, toggling it requires quitting and relaunching the app rather than hot reloading.
 
-**Conditional Execution Targets:**
-- **If testing on Chrome:** Launch `chromedriver --port=4444` in a separate terminal, then run:
-  `flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart -d chrome`
-- **If testing headless web:** Run with `-d web-server`.
-- **If testing on Android (Local):** Run `flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart`.
-- **If testing on Firebase Test Lab (Android):** 
-  1. Build debug APK: `flutter build apk --debug`
-  2. Build test APK: `./gradlew app:assembleAndroidTest`
-  3. Upload both APKs to the Firebase Test Lab console.
+## Interactive Exploration with Dart MCP Server
 
-## Workflow: End-to-End Integration Testing
+Use the Dart MCP server optionally to inspect a running app's widget tree, discover keys and text, and validate user journeys before writing test code. Check the tools actually exposed by the connected server first, as names and defaults vary across versions.
 
-Copy and follow this checklist to implement and verify integration tests.
+### Connect, Inspect, and Interact
 
-- [ ] **Task Progress: Setup**
-  - [ ] Add `integration_test` and `flutter_test` to `pubspec.yaml`.
-  - [ ] Inject `enableFlutterDriverExtension()` into the app entry point.
-  - [ ] Assign `ValueKey`s to target widgets.
-- [ ] **Task Progress: Exploration**
-  - [ ] Run `launch_app` via MCP.
-  - [ ] Map the widget tree using `get_widget_tree`.
-  - [ ] Validate interaction paths using MCP tools (`tap`, `enter_text`).
-- [ ] **Task Progress: Authoring**
-  - [ ] Create `integration_test/app_test.dart`.
-  - [ ] Write test cases using `WidgetTester` APIs.
-  - [ ] Create `test_driver/integration_test.dart` with `integrationDriver()`.
-- [ ] **Task Progress: Execution & Feedback Loop**
-  - [ ] Run `flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart`.
-  - [ ] **Feedback Loop**: Review test output -> If `PumpAndSettleTimedOutException` occurs, check for infinite animations -> If widget not found, add `scrollUntilVisible` -> Re-run test until passing.
+1. **Launch and connect**: Start the app in debug mode yourself (`launch_app` is disabled by default) and pass `--print-dtd` (plus the driver define if driving the UI):
+
+   ```bash
+   flutter run -d <device_id> --print-dtd --dart-define=ENABLE_FLUTTER_DRIVER=true
+   ```
+
+   Connect using the `dtd` tool:
+   - Call `dtd(command: "listDtdUris")` or use the printed DTD URI directly.
+   - Call `dtd(command: "connect", uri: "<dtd_ws_uri>")`.
+   - Call `dtd(command: "listConnectedApps")` to obtain each app's VM Service URI. If multiple apps are connected, pass `appUri` on every subsequent tool call.
+
+2. **Inspect**: Call `widget_inspector` to inspect the widget tree and locate `Key`s, visible text, and widget types. Request a summary tree first (`summaryOnly: true`) to avoid oversized payloads.
+
+3. **Interact**: Call `flutter_driver_command` with the `command` argument (such as `tap`, `enter_text`, `scroll`, `waitFor`, and `screenshot`) rather than standalone tools:
+
+   ```text
+   flutter_driver_command(command: "screenshot", appUri: "<vm_service_uri>")
+   flutter_driver_command(command: "tap", finderType: "ByText", text: "Sign In", appUri: "<vm_service_uri>")
+   ```
+
+### Driver and Platform Gotchas
+
+- **Lazy lists**: If a widget is not found, it may be unmounted inside a `ListView` or `SliverList`. Scroll it into view before interacting.
+- **String booleans**: Pass `enabled` as `"true"` or `"false"` (strings, not bare booleans) for `set_semantics`, `set_frame_sync`, and `set_text_entry_emulation`.
+- **TextField hints**: Hint text is part of input decoration, not a `Text` widget, so `ByText` will not match it. Use `ByValueKey` or `BySemanticsLabel`.
+- **Semantics finders**: Call `flutter_driver_command(command: "set_semantics", enabled: "true")` once per session before using `BySemanticsLabel`.
+- **Continuous animations**: If frame sync times out on spinners or continuous animations (Lottie, Rive), call `flutter_driver_command(command: "set_frame_sync", enabled: "false")` once per session.
+- **Web targets**: With `-d web-server`, DTD does not register the app until you open the dev URL in a browser tab. With `-d chrome`, interact only with the Chrome window Flutter spawned; extra tabs are ignored by DTD.
+
+## Writing Integration Tests
+
+Integration tests run the full app on a target device (including real plugin host code) using `flutter_test` APIs.
+
+### Core Rules
+
+- Call `IntegrationTestWidgetsFlutterBinding.ensureInitialized();` at the start of `main()`.
+- Load the root app widget with `await tester.pumpWidget(const MyApp());`.
+- Trigger interactions with `tester.tap`, `tester.enterText`, or `tester.drag`, then wait for animations and async UI updates with `await tester.pumpAndSettle()`.
+- Assert widget presence with `expect(finder, findsOneWidget)` and absence with `expect(finder, findsNothing)`.
+- Scroll lazily built lists with `await tester.scrollUntilVisible(itemFinder, 500.0, scrollable: find.byType(Scrollable))`.
+- Add stable `Key`s (such as `const ValueKey('increment')`) to interactive widgets that lack unique visible text or semantics.
+- Follow widget-test finder discipline (see the `flutter-add-widget-test` skill): identify widgets by what they are (text, icon, semantics, or explicit `Key`), scope finders for repeated rows with `find.descendant`, and avoid brittle positional selection (`.first`, `.at(index)`).
+- **Native UI limitation**: `integration_test` cannot interact with native platform dialogs (permissions, system sheets) or native platform view contents. Use `patrol` if a flow requires native UI interaction.
+- **Legacy `flutter_driver` tests**: When maintaining or migrating legacy `flutter_driver` suites, use `waitFor`, `waitForAbsent`, `driver.tap`, and `driver.scroll`. Prefer `integration_test` for all new tests.
+
+## Running Integration Tests
+
+Select the execution path based on the target platform:
+
+### Desktop, Android, and iOS (Default)
+
+Run directly with `flutter test` (no `test_driver/` file is needed):
+
+```bash
+# Run all integration tests
+flutter test integration_test -d <device_id>
+
+# Run a single test file
+flutter test integration_test/app_test.dart -d <device_id>
+```
+
+- **Linux CI**: Wrap the command in an X virtual framebuffer (`xvfb-run -a flutter test integration_test -d linux`) or the app launch will fail waiting for a debug connection.
+- **Physical mobile devices**: Verify the test app is uninstalled after the run; leftover installs can cause subsequent runs to fail.
+- **Plugins**: Run the command from the plugin's `example/` directory.
+
+### Web Browser (`flutter drive`)
+
+Web integration tests require `chromedriver` and a `test_driver/integration_test.dart` entrypoint:
+
+1. Start ChromeDriver:
+
+   ```bash
+   chromedriver --port=4444
+   ```
+
+2. Run in Chrome or headless via `web-server`:
+
+   ```bash
+   # Chrome browser
+   flutter drive \
+     --driver=test_driver/integration_test.dart \
+     --target=integration_test/app_test.dart \
+     -d chrome
+
+   # Headless web-server
+   flutter drive \
+     --driver=test_driver/integration_test.dart \
+     --target=integration_test/app_test.dart \
+     -d web-server
+   ```
+
+### Firebase Test Lab (Android)
+
+Build both the debug app APK (release builds exclude `integration_test`) and the Android instrumentation test APK from `android/`:
+
+```bash
+pushd android
+flutter build apk --debug
+./gradlew app:assembleAndroidTest
+./gradlew app:assembleDebug -Ptarget=integration_test/<name>_test.dart
+popd
+```
+
+Pass compile-time defines as comma-separated base64-encoded pairs if needed:
+
+```bash
+./gradlew app:assembleDebug -Ptarget=integration_test/<name>_test.dart -Pdart-defines="<base64(key=value)>"
+```
+
+Upload both APKs in the Firebase Console under **Quality > Test Lab > Run a test > Instrumentation**:
+- **App APK**: `build/app/outputs/apk/debug/<app>.apk`
+- **Test APK**: `build/app/outputs/apk/androidTest/debug/<test>.apk`
+
+## Performance Profiling
+
+Measure frame build and rasterizer times on mobile or desktop (timeline recording is not supported on web):
+
+1. Capture the binding instance (`final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();`) and wrap the measured action in `binding.traceAction(..., reportKey: '<key>')`.
+2. Create `test_driver/perf_driver.dart` using `integrationDriver(responseDataCallback: ...)` to convert the JSON timeline into a `TimelineSummary` and write it to `build/`.
+3. Execute in profile mode (add `--no-dds` on mobile devices and emulators):
+
+   ```bash
+   flutter drive \
+     --driver=test_driver/perf_driver.dart \
+     --target=integration_test/scrolling_test.dart \
+     --profile \
+     --no-dds
+   ```
+
+4. Inspect `build/<reportKey>.timeline_summary.json` for frame budget metrics and open `build/<reportKey>.timeline.json` in `chrome://tracing` for frame-level diagnostics.
+
+## Workflow: Adding and Verifying an Integration Test
+
+Copy this checklist to track progress:
+
+```markdown
+Task Progress:
+- [ ] Verify `integration_test` and `flutter_test` in `pubspec.yaml`
+- [ ] Identify target user journey and add `Key`s to ambiguous widgets (if needed)
+- [ ] (Optional) Explore live UI via Dart MCP `dtd`, `widget_inspector`, and `flutter_driver_command`
+- [ ] Create `integration_test/<name>_test.dart` (and `test_driver/integration_test.dart` only if targeting web)
+- [ ] Run static analysis (`dart analyze` or MCP `analyze_files`)
+- [ ] Run integration test on target device and iterate until green
+- [ ] Remove any temporary debug-only changes if not intended to remain
+```
+
+### Feedback Loop
+
+1. Run static analysis on the new test file and modified app files (`dart analyze` or `analyze_files`). Fix all lint and type errors.
+2. Execute the integration test on the target platform (`flutter test integration_test/<name>_test.dart -d <device_id>` or `flutter drive` for web).
+3. If a test fails:
+   - **Finder matched 0 widgets**: Confirm the widget is mounted (scroll lists with `scrollUntilVisible`), verify `pumpAndSettle()` completed, or check `Key`/text spelling.
+   - **Finder matched multiple widgets**: Narrow with `find.descendant` or add a unique `ValueKey`.
+   - **`pumpAndSettle` timed out**: Replace with explicit `tester.pump(const Duration(...))` frames if the screen contains an infinite animation.
+4. Re-run until all tests pass cleanly.
 
 ## Examples
 
-### Standard Integration Test (`integration_test/app_test.dart`)
+### End-to-End Integration Test
+
+`integration_test/app_test.dart`:
 
 ```dart
 import 'package:flutter/widgets.dart';
@@ -101,31 +237,28 @@ import 'package:my_app/main.dart';
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  group('End-to-end test', () {
-    testWidgets('tap on the floating action button, verify counter', (tester) async {
-      // Load app widget.
+  group('end-to-end test', () {
+    testWidgets('tap on the floating action button, verify counter', (
+      tester,
+    ) async {
       await tester.pumpWidget(const MyApp());
 
-      // Verify the counter starts at 0.
       expect(find.text('0'), findsOneWidget);
 
-      // Find the floating action button to tap on.
       final fab = find.byKey(const ValueKey('increment'));
-
-      // Emulate a tap on the floating action button.
       await tester.tap(fab);
-
-      // Trigger a frame and wait for animations.
       await tester.pumpAndSettle();
 
-      // Verify the counter increments by 1.
       expect(find.text('1'), findsOneWidget);
+      expect(find.text('0'), findsNothing);
     });
   });
 }
 ```
 
-### Host Driver Script (`test_driver/integration_test.dart`)
+### Web Driver Entrypoint
+
+`test_driver/integration_test.dart` (only needed for web `flutter drive` runs):
 
 ```dart
 import 'package:integration_test/integration_test_driver.dart';
@@ -133,9 +266,39 @@ import 'package:integration_test/integration_test_driver.dart';
 Future<void> main() => integrationDriver();
 ```
 
-### Performance Profiling Driver Script (`test_driver/perf_driver.dart`)
+### Scrolling Performance Test and Driver
 
-Use this driver script if you wrap your test actions in `binding.traceAction()` to capture performance metrics.
+`integration_test/scrolling_test.dart`:
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:my_app/main.dart';
+
+void main() {
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('profile list scrolling', (tester) async {
+    await tester.pumpWidget(
+      MyApp(items: List<String>.generate(10000, (i) => 'Item $i')),
+    );
+
+    final listFinder = find.byType(Scrollable);
+    final itemFinder = find.byKey(const ValueKey('item_50_text'));
+
+    await binding.traceAction(() async {
+      await tester.scrollUntilVisible(
+        itemFinder,
+        500.0,
+        scrollable: listFinder,
+      );
+    }, reportKey: 'scrolling_timeline');
+  });
+}
+```
+
+`test_driver/perf_driver.dart`:
 
 ```dart
 import 'package:flutter_driver/flutter_driver.dart' as driver;
@@ -148,9 +311,7 @@ Future<void> main() {
         final timeline = driver.Timeline.fromJson(
           data['scrolling_timeline'] as Map<String, dynamic>,
         );
-
         final summary = driver.TimelineSummary.summarize(timeline);
-
         await summary.writeTimelineToFile(
           'scrolling_timeline',
           pretty: true,
