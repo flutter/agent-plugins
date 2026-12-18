@@ -431,3 +431,75 @@
     - https://docs.flutter.dev/cookbook/networking/update-data
     - https://docs.flutter.dev/data-and-backend/serialization
     - https://docs.flutter.dev/data-and-backend/serialization/json
+
+- name: flutter-store-secrets-securely
+  description: Stores auth tokens and other secrets in platform secure storage
+    (Keychain, Android Keystore) with `flutter_secure_storage`, including
+    platform setup, moving values out of plain-text storage, and restoring a
+    session at startup. Use when asked to store a token, password, or API key
+    securely, or to stop keeping secrets in `shared_preferences`.
+  examplePrompt: "Move the auth token out of shared_preferences into secure storage"
+  instructions: |
+    1.  **Decide what belongs in secure storage**:
+        *   Auth tokens, refresh tokens, API keys, and passwords are secrets. Plain preferences and files are not encrypted, and OWASP MASVS (MASVS-STORAGE) says tokens must not be kept there. The Flutter docs point to `flutter_secure_storage` for this data.
+        *   Do not store what you do not need. Keep a token, not the user's password.
+        *   Never print or log a secret, and keep secrets out of error messages and analytics.
+
+    2.  **Add the package and read the requirements of the version you installed**:
+        *   Run `flutter pub add flutter_secure_storage`.
+        *   Platform requirements change between major versions, so read the installed version's README and CHANGELOG (in the pub cache, or on pub.dev) instead of relying on memory. Where the two disagree, trust the changelog.
+        *   For version 11: the changelog raises the Android `minSdk` to 24. Set it in `android/app/build.gradle` or `build.gradle.kts` (`minSdk = 24`); the Flutter default can be lower, and the build then fails. Version 11 also removed the options deprecated in 10 (`encryptedSharedPreferences` and the old ciphers), and data written with them can no longer be read, so an app on version 9 or older must upgrade through 10 first.
+
+    3.  **Configure each platform the app ships on**:
+        *   **Android**: keep the encrypted values out of Auto Backup, because the Keystore key that decrypts them is not restored to a new device. Either set `android:allowBackup="false"` or exclude the plugin's storage with backup rules, as the plugin README describes.
+        *   **iOS**: choose the Keychain accessibility deliberately through `IOSOptions(accessibility: ...)`. The default is `unlocked`. For a token that background work may need, `first_unlock_this_device` keeps it readable after the first unlock and out of device-to-device transfers. Use a stricter value when the token is only needed in the foreground.
+        *   **macOS** (and iOS when sharing): add the `keychain-access-groups` entitlement to both `DebugProfile.entitlements` and `Release.entitlements`, as the README describes. Without it, writes can appear to succeed and store nothing.
+        *   **Web**: the implementation is experimental and uses WebCrypto with browser storage. It works only on HTTPS or localhost. Do not treat it as equivalent to a mobile keystore.
+        *   **Linux**: needs `libsecret` and a running secret service.
+
+    4.  **Put one token store behind an interface**:
+        *   Define a small app-owned interface (read, write, delete) and one implementation that owns the storage keys and the plugin options. Inject it. The rest of the app, and the tests, depend on the interface, following the Flutter architecture guide.
+        *   Do not call the plugin from widgets or scatter key strings across the app.
+
+    5.  **Treat every read as fallible**:
+        *   Every plugin method can throw `PlatformException`. A read can fail because the stored value can no longer be decrypted (for example after a restore, or a key reset). Catch it, delete the unreadable value, and treat the user as signed out.
+        *   On Android the default `resetOnError: true` erases the data on such an error, so a read may simply return null. Treat null as signed out.
+        *   On iOS, Keychain items are commonly reported to survive uninstalling the app. If stale data after a reinstall matters, clear secure storage on the first launch, detected with a flag in plain preferences.
+
+    6.  **Move existing plain-text values across, then delete them**:
+        *   At startup, before the session is restored: read the old value with the API that wrote it. If it exists and secure storage has no value, write it to secure storage and read it back to confirm.
+        *   Remove the plain-text copy once the secure value is confirmed. Also remove it when secure storage already had a value, which covers a previous run that stopped between the two steps.
+        *   Never replace a newer secure value with the old one, and keep the old copy if the secure write fails, so that the user is not signed out by a failed migration. Running the migration again must change nothing.
+        *   The legacy `SharedPreferences` API stores keys with a `flutter.` prefix on disk; read through the same API so the key matches.
+
+    7.  **Restore the session without the network**:
+        *   At startup, read the token. No token means signed out. A token means signed in, straight away.
+        *   Then validate or refresh with the server in the background. Only an explicit rejection (HTTP 401, or an invalid-token answer when refreshing) ends the session: delete the token and sign out. A timeout, no connection, or a server error says nothing about the token, so the user stays signed in.
+        *   Sign-out deletes the token from storage.
+
+    8.  **Test with a fake store**:
+        *   `FlutterSecureStorage.setMockInitialValues({...})` backs the plugin with an in-memory map for tests, but that double never fails.
+        *   To test failures, use an in-memory implementation of the app's own interface that can be told to throw.
+        *   Cover: migration moves and deletes, a second run is a no-op, a newer secure value is kept, a failed write keeps the old copy, a missing token is signed out, an unreachable server stays signed in, a rejected token signs out and deletes.
+
+    9.  **Include the worked example**:
+        *   Reproduce the interface, the secure implementation, the migration function, and the session controller from the `token_store.dart` resource, and a shortened version of `token_store_test.dart`. Both have been run against `flutter_secure_storage` 11.2.0.
+        *   Do not import a Material or Cupertino library in the examples.
+  resources:
+    - https://pub.dev/packages/flutter_secure_storage
+    - https://pub.dev/packages/flutter_secure_storage/changelog
+    - https://pub.dev/documentation/flutter_secure_storage/latest/flutter_secure_storage/FlutterSecureStorage-class.html
+    - https://pub.dev/documentation/flutter_secure_storage/latest/flutter_secure_storage/KeychainAccessibility.html
+    - https://docs.flutter.dev/data-and-backend/persistence/choose-a-database
+    - https://docs.flutter.dev/app-architecture/design-patterns/key-value-data
+    - https://docs.flutter.dev/app-architecture/case-study/testing
+    - https://raw.githubusercontent.com/OWASP/owasp-masvs/refs/heads/master/controls/MASVS-STORAGE-1.md
+    - https://developer.android.com/identity/data/autobackup
+    - https://developer.apple.com/documentation/security/restricting-keychain-item-accessibility
+    - ../skills/flutter-store-secrets-securely/examples/token_store.dart
+    - ../skills/flutter-store-secrets-securely/examples/token_store_test.dart
+  files:
+    - path: examples/token_store.dart
+      description: Tested FlutterSecureStorage wrapper, legacy plain-text token migration, and offline-safe session controller.
+    - path: examples/token_store_test.dart
+      description: Unit tests covering migration, idempotency, unreachable-server retention, and rejected-token sign-out.
