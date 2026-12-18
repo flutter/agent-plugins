@@ -431,3 +431,76 @@
     - https://docs.flutter.dev/cookbook/networking/update-data
     - https://docs.flutter.dev/data-and-backend/serialization
     - https://docs.flutter.dev/data-and-backend/serialization/json
+
+- name: flutter-use-firebase-auth
+  description: Adds Firebase Authentication to a Flutter app's client code,
+    with the auth state stream as the single source of truth, protected routes,
+    ID tokens on backend calls, consistent handling of an ended session, and
+    the Auth emulator for development. Use when adding sign-in with
+    `firebase_auth`, guarding screens for signed-in users, or calling a backend
+    as the signed-in user. Not for creating or configuring a Firebase project.
+  examplePrompt: "Add email and password sign-in with Firebase Auth and protect the account pages"
+  instructions: |
+    1.  **Scope and setup**:
+        *   This skill covers the Flutter client. Project creation, enabling sign-in providers, and `flutterfire configure` are setup steps described in the Firebase docs; do not re-run them in a project that is already configured (it has `firebase_options.dart`).
+        *   Add `firebase_core` and `firebase_auth`. In `main()`, call `WidgetsFlutterBinding.ensureInitialized()` and `await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform)` before anything else uses Firebase.
+
+    2.  **Wrap the SDK in one service**:
+        *   Define an app-owned auth interface with what the app needs: a stream of the current user, a way to get an ID token, sign-in, and sign-out. One class implements it with `FirebaseAuth`. Nothing else imports `firebase_auth`. This follows the Flutter architecture guide and makes every other class testable with a fake.
+
+    3.  **Make the auth state stream the single source of truth**:
+        *   `authStateChanges()` emits once right after a listener is registered, when the saved session has been restored, and then on every sign-in and sign-out. `idTokenChanges()` also emits on token refresh, and `userChanges()` also on profile changes.
+        *   `FirebaseAuth.instance.currentUser` is null until that first event, even when a session exists. Do not decide what to show from `currentUser` at startup.
+        *   Keep one app-level object (for example a `ChangeNotifier`) that listens to the stream and exposes the user. Do not keep a second "logged in" flag in preferences or in a view model, and do not set the state by hand after sign-in or sign-out: the SDK persists the session and the stream reports every change. A copy can drift.
+        *   Wait for the first event before building the routed UI (await it in `main()`, or show a splash state until it arrives), so a signed-in user never sees the sign-in page flash.
+        *   Cancel the stream subscription when the object is disposed.
+
+    4.  **Protect routes in the router**:
+        *   Guard at the router level, not in buttons or in each page's `build`. Deep links, typed web URLs, the browser's back and forward buttons, and restored navigation state reach a page without passing through any button.
+        *   With `go_router`, use a top-level `redirect` and pass the auth state object as `refreshListenable`, so that the redirect runs again when the user signs in or out. Once a user is signed in, always redirect them away from the sign-in screen (never keep a signed-in user stuck on `/sign-in` because a post-sign-in data fetch failed; surface sync errors in-app instead). Follow the `flutter-setup-declarative-routing` skill for the guard itself (returning to the intended page, avoiding loops) and do not repeat it here.
+
+    5.  **Handle sign-in errors by code**:
+        *   Catch `FirebaseAuthException` and branch on `code`, never on the message, which differs by platform.
+        *   With email enumeration protection (the default for newer projects) a wrong email or password gives `invalid-credential`. Show one message for `invalid-credential`, `invalid-login-credentials`, `user-not-found`, and `wrong-password`, so that the UI does not reveal whether an account exists. Handle `invalid-email` with its own format-error message (it is a syntax error, not an account-enumeration risk), and handle `user-disabled`, `too-many-requests`, and `network-request-failed` separately.
+        *   Map the codes to an app-defined error type in the service, so the UI does not depend on Firebase strings.
+        *   Do not store the password. The SDK keeps the session.
+
+    6.  **Call the backend as the user, in one place**:
+        *   Send the ID token from `user.getIdToken()` as a bearer token. The SDK refreshes an expired token automatically.
+        *   Put this in one HTTP client wrapper that every authenticated request uses.
+        *   The auth streams do not emit when an account is disabled or deleted on the server, so the app first learns about it when a call is rejected. In the wrapper: on HTTP 401, get a fresh token with `getIdToken(true)` and retry once. If refreshing fails with `user-token-expired`, `user-disabled`, `user-not-found`, or `invalid-user-token`, or the retry is still rejected, end the session there.
+        *   **Sign out once and tell the user why**: coalesce concurrent 401s with an in-flight `Future<void>?` guard so simultaneous failing requests for the same session trigger `signOut()` only once, and record a session-expired notice (for example on `AuthController`) so the sign-in screen displays a clear message telling the user their session expired and to sign in again.
+        *   `signOut()` updates the auth stream, which moves the user to the sign-in page through the router. Because the wrapper does it, every call path behaves the same and no caller handles it.
+        *   A network failure is not a rejected session. Do not sign out for it.
+
+    7.  **Use the Auth emulator in development only**:
+        *   `useAuthEmulator(host, port)` must be called right after `Firebase.initializeApp` and before any other Auth call. Its API docs warn that emulator traffic is not encrypted and must not be used with production credentials.
+        *   Guard the call so that a release build can never contain it: `if (kDebugMode && const bool.fromEnvironment('USE_FIREBASE_EMULATOR'))`. Run with `--dart-define=USE_FIREBASE_EMULATOR=true`.
+        *   Pass `'localhost'`. On an Android emulator the plugin maps it to `10.0.2.2` itself.
+
+    8.  **Test**:
+        *   Unit and widget tests use a fake of the app's auth interface backed by a `StreamController`, and `MockClient` for HTTP. Cover: nothing is decided before the first event, sign-in and sign-out update the state, the token is sent, a stale token is refreshed once, a rejected session signs out, a network failure does not.
+        *   Use the Auth emulator for integration tests (`firebase emulators:exec` runs a command against it).
+
+    9.  **Include the worked example**:
+        *   Reproduce the interface, the Firebase implementation, the auth state object, the API client, and the emulator function from the `auth.dart` resource, and a shortened version of `auth_test.dart`. Both have been run against `firebase_auth` 7.1.0.
+        *   Do not import a Material or Cupertino library in the examples.
+  resources:
+    - https://firebase.google.com/docs/auth/flutter/start
+    - https://firebase.google.com/docs/auth/flutter/manage-users
+    - https://firebase.google.com/docs/auth/flutter/password-auth
+    - https://firebase.google.com/docs/auth/flutter/errors
+    - https://firebase.google.com/docs/auth/admin/manage-sessions
+    - https://firebase.google.com/docs/emulator-suite/connect_auth
+    - https://pub.dev/packages/firebase_auth
+    - https://pub.dev/documentation/go_router/latest/topics/Redirection-topic.html
+    - https://api.flutter.dev/flutter/foundation/kDebugMode-constant.html
+    - https://docs.flutter.dev/app-architecture/guide
+    - https://docs.flutter.dev/app-architecture/case-study/testing
+    - ../skills/flutter-use-firebase-auth/examples/auth.dart
+    - ../skills/flutter-use-firebase-auth/examples/auth_test.dart
+  files:
+    - path: examples/auth.dart
+      description: Tested FirebaseAuth service, auth-state ChangeNotifier, authenticated HTTP client with 401 refresh/sign-out, and guarded emulator setup.
+    - path: examples/auth_test.dart
+      description: Unit tests covering startup auth stream wait, token refresh on 401, sign-out on rejection, and network error handling.

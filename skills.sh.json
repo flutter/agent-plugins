@@ -21,6 +21,13 @@
       ]
     },
     {
+      "title": "Firebase",
+      "description": "Client-side Firebase Authentication and Cloud Storage uploads in Flutter apps.",
+      "skills": [
+        "flutter-use-firebase-auth"
+      ]
+    },
+    {
       "title": "Testing & Previews",
       "description": "Widget tests, Flutter Driver integration tests, and interactive widget previews.",
       "skills": [
