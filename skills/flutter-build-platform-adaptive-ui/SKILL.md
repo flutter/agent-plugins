@@ -173,9 +173,7 @@ void main() {
 
       await tester.pumpWidget(const MyAdaptiveApp());
 
-      final isApple =
-          Theme.of(tester.element(find.byType(MyAdaptiveApp))).platform ==
-              TargetPlatform.iOS;
+      final isApple = defaultTargetPlatform == TargetPlatform.iOS;
 
       // Compact chrome check.
       expect(

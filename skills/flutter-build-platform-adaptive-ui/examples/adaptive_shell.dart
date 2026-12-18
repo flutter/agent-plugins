@@ -62,44 +62,51 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
           for (final (i, destination) in widget.destinations.indexed)
             Navigator(
               key: _navigatorKeys[i],
-              onGenerateRoute: (settings) => MaterialPageRoute<void>(
-                settings: settings,
-                builder: destination.builder,
-              ),
+              onGenerateRoute: (settings) => isApple
+                  ? CupertinoPageRoute<void>(
+                      settings: settings,
+                      builder: destination.builder,
+                    )
+                  : MaterialPageRoute<void>(
+                      settings: settings,
+                      builder: destination.builder,
+                    ),
             ),
         ],
       ),
     );
 
     if (isApple) {
-      return isWide
-          ? Row(
-              children: [
-                _CupertinoSidebar(
-                  destinations: widget.destinations,
-                  selectedIndex: _index,
-                  onSelected: _select,
-                ),
-                Expanded(child: body),
-              ],
-            )
-          : Column(
-              children: [
-                Expanded(child: body),
-                CupertinoTabBar(
-                  currentIndex: _index,
-                  onTap: _select,
-                  items: [
-                    for (final destination in widget.destinations)
-                      BottomNavigationBarItem(
-                        icon: Icon(destination.icon),
-                        activeIcon: Icon(destination.selectedIcon),
-                        label: destination.label,
-                      ),
-                  ],
-                ),
-              ],
-            );
+      return CupertinoPageScaffold(
+        child: isWide
+            ? Row(
+                children: [
+                  _CupertinoSidebar(
+                    destinations: widget.destinations,
+                    selectedIndex: _index,
+                    onSelected: _select,
+                  ),
+                  Expanded(child: body),
+                ],
+              )
+            : Column(
+                children: [
+                  Expanded(child: body),
+                  CupertinoTabBar(
+                    currentIndex: _index,
+                    onTap: _select,
+                    items: [
+                      for (final destination in widget.destinations)
+                        BottomNavigationBarItem(
+                          icon: Icon(destination.icon),
+                          activeIcon: Icon(destination.selectedIcon),
+                          label: destination.label,
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+      );
     }
 
     return Scaffold(
