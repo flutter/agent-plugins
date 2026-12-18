@@ -12,12 +12,13 @@
     },
     {
       "title": "Architecture & Data",
-      "description": "Layered app architecture, declarative routing, HTTP networking, and JSON serialization.",
+      "description": "Layered app architecture, declarative routing, HTTP networking, JSON serialization, and local storage.",
       "skills": [
         "flutter-apply-architecture-best-practices",
         "flutter-setup-declarative-routing",
         "flutter-use-http-package",
-        "flutter-implement-json-serialization"
+        "flutter-implement-json-serialization",
+        "flutter-persist-local-data"
       ]
     },
     {
