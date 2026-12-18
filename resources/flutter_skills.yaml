@@ -431,3 +431,80 @@
     - https://docs.flutter.dev/cookbook/networking/update-data
     - https://docs.flutter.dev/data-and-backend/serialization
     - https://docs.flutter.dev/data-and-backend/serialization/json
+
+- name: flutter-upload-to-firebase-storage
+  description: Uploads, lists, downloads, and manages files in Cloud Storage for
+    Firebase from a Flutter app with progress, pause and cancel, pre-upload
+    validation, matching Security Rules, emulator tests, and error handling. Use
+    when integrating `firebase_storage`, writing Storage Security Rules,
+    uploading or displaying photos, avatars, or attachments, or showing upload
+    progress and cancel controls.
+  examplePrompt: "Let users upload a profile photo to Firebase Storage with a progress bar and a cancel button"
+  instructions: |
+    1.  **Wrap the SDK in one service**:
+        *   Define an app-owned upload interface: start an upload and get back a handle with a progress stream, a result, and cancel. One class implements it with `FirebaseStorage`. Widgets and view models never import `firebase_storage`. This follows the Flutter architecture guide and lets tests use a fake.
+
+    2.  **Validate before uploading**:
+        *   Check the size and the type before starting, and tell the user at once when a file is refused. Nothing is sent for a refused file.
+        *   Decide the type from the file's content, not only from its name or extension, which the user controls. `lookupMimeType` from `package:mime` can read the first bytes.
+        *   Client checks are for quick feedback only. Anyone can call Storage directly, so Security Rules must enforce the same limits (step 6).
+
+    3.  **Upload with explicit metadata and a safe path**:
+        *   `putData` works on every platform. `putFile` takes a `dart:io` `File`, so it cannot be used on the web. Both return an `UploadTask`.
+        *   Pass `SettableMetadata(contentType: ...)`. `putFile` infers the type from the file extension, and `putData` only from the extension of the object's name, so an object named with an id gets no content type unless you set it.
+        *   Use one folder per user and a new object name per upload, for example `users/<uid>/images/<id>.<ext>`. Uploading to an existing path overwrites it. Do not put the user's file name in the path.
+
+    4.  **Show progress**:
+        *   Listen to `task.snapshotEvents` and compute `bytesTransferred / totalBytes`. Before the first event the snapshot reports 0 of 1 bytes; guard against a zero total.
+        *   Always pass `onError` (or handle errors) when listening. Failures and cancellation arrive on this stream as errors, and an unhandled stream error is reported as an uncaught exception.
+        *   The task is also a `Future<TaskSnapshot>`. Await it for the final result, then call `getDownloadURL()`.
+
+    5.  **Support pause, resume, and cancel, and tell cancel from failure**:
+        *   `task.pause()`, `task.resume()`, and `task.cancel()` each return whether they succeeded.
+        *   Cancelling makes both the task future and `snapshotEvents` fail with a `FirebaseException` whose `code` is `canceled`. On Android, iOS, macOS, and Windows no `TaskState.canceled` snapshot is emitted, so a `switch` on the snapshot state does not see the cancel. Check the error code.
+        *   A cancelled upload is the user's choice: return to the idle state without an error message. For real failures, map the code to a message the user can act on: `unauthorized` (refused by the Security Rules), `unauthenticated` (nobody is signed in), `object-not-found` (file was deleted or never existed; handle gracefully when fetching URLs or deleting), `quota-exceeded`, `retry-limit-exceeded` (connection too poor; offer retry), and a generic message otherwise. In Dart the codes have no `storage/` prefix.
+        *   Cancel a running upload when the user leaves the screen, unless the upload is meant to continue.
+        *   If a later step fails after the upload succeeded (for example saving the URL to a database), delete the object so it is not orphaned.
+
+    6.  **List files page by page**:
+        *   Use `ref.list(ListOptions(maxResults: pageSize, pageToken: nextPageToken))` for galleries and user folders instead of `listAll()`, which loads every reference at once and scales poorly. Keep `result.nextPageToken` to load the next page on demand.
+
+    7.  **Write Security Rules that match**:
+        *   In `storage.rules`, enforce ownership and repeat the client's limits with `request.resource.size` and `request.resource.contentType.matches('image/.*')`. Restrict reads as the app requires.
+        *   Split `allow create` from `allow update, delete` rather than using a single `allow write` rule when files live in a shared folder (such as a gallery): on `create`, verify the uploader matches `request.auth.uid` (and the path or `request.resource.metadata.uploadedBy`); on `update` and `delete`, verify the existing object's owner (`resource.metadata.uploadedBy == request.auth.uid`, or `request.auth.uid == userId` for per-user folders) so another signed-in user cannot overwrite or delete someone else's upload.
+        *   A write the rules refuse fails on the client with `unauthorized`.
+
+    8.  **Use the Storage emulator in development only**:
+        *   Call `useStorageEmulator('localhost', 9199)` right after `Firebase.initializeApp` and before any other Storage call, inside `if (kDebugMode && const bool.fromEnvironment('USE_FIREBASE_EMULATOR'))`. Emulator traffic is not encrypted. On an Android emulator the plugin maps `localhost` to `10.0.2.2` itself.
+
+    9.  **Test**:
+        *   Unit and widget tests use a fake of the upload interface whose progress and result the test controls. Cover: a refused type, a refused size, progress then success, cancel ending as cancelled and not as a failure, and a failure keeping its code.
+        *   Also test the app's real `FirebaseStorage`-backed repository/service class (not just raw HTTP requests) and Security Rules against the local emulators (`firebase emulators:exec --only auth,storage "<test command>"`): connect `useAuthEmulator('localhost', 9099)` and `useStorageEmulator('localhost', 9199)` in `setUpAll`, instantiate the real repository class, verify an authorized upload and paginated `list()`, and verify that an unauthorized write or overwrite fails with `unauthorized`.
+
+    10. **Include the worked examples**:
+        *   Link to `examples/upload.dart`, `examples/upload_test.dart`, and `examples/upload_emulator_test.dart` for the complete verified upload service, fake-based unit tests, and Storage Emulator test recipe.
+        *   Add a short `storage.rules` example for step 7 showing separate `create` and `update, delete` rules.
+        *   Do not import a Material or Cupertino library in the examples.
+  resources:
+    - https://firebase.google.com/docs/storage/flutter/start
+    - https://firebase.google.com/docs/storage/flutter/upload-files
+    - https://firebase.google.com/docs/storage/flutter/handle-errors
+    - https://firebase.google.com/docs/storage/security
+    - https://firebase.google.com/docs/storage/security/rules-conditions
+    - https://firebase.google.com/docs/emulator-suite/connect_storage
+    - https://pub.dev/documentation/firebase_storage/latest/firebase_storage/UploadTask-class.html
+    - https://pub.dev/documentation/firebase_storage/latest/firebase_storage/Task/snapshotEvents.html
+    - https://pub.dev/documentation/firebase_storage/latest/firebase_storage/Task/cancel.html
+    - https://pub.dev/documentation/firebase_storage/latest/firebase_storage/FirebaseStorage/useStorageEmulator.html
+    - https://pub.dev/documentation/mime/latest/mime/lookupMimeType.html
+    - https://docs.flutter.dev/app-architecture/guide
+    - ../skills/flutter-upload-to-firebase-storage/examples/upload.dart
+    - ../skills/flutter-upload-to-firebase-storage/examples/upload_test.dart
+    - ../skills/flutter-upload-to-firebase-storage/examples/upload_emulator_test.dart
+  files:
+    - path: examples/upload.dart
+      description: Tested upload controller, byte-header MIME validation, and FirebaseStorage upload implementation with progress and cancel.
+    - path: examples/upload_test.dart
+      description: Unit tests covering MIME/size rejection, progress updates, cancel-vs-error distinction, and error codes.
+    - path: examples/upload_emulator_test.dart
+      description: Integration test recipe exercising FirebaseImageUploader and Storage Security Rules against the local Auth and Storage emulators.
