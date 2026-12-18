@@ -375,42 +375,99 @@
   resources:
     - https://docs.flutter.dev/ui/internationalization
 - name: flutter-use-http-package
-  description: Use the `http` package to execute GET, POST, PUT, or DELETE
-    requests. Use when you need to fetch from or send data to a REST API.
-  examplePrompt: "Use the http package to fetch the list of products from the API"
+  description: Use the `http` package to call a REST API from a Flutter app and
+    handle timeouts, network failures, and error responses. Use when adding or
+    fixing code that sends HTTP requests with `package:http`.
+  examplePrompt: "Use the http package to submit a sensor reading to our REST API, then poll until the server has processed it. Handle timeouts and server errors."
   instructions: |
-    1.  **Add the `http` package as a dependency**.
-        *   Run `flutter pub add http` in your terminal.
-    2.  **Import the `http` package**.
-        *   Add `import 'package:http/http.dart' as http;` to your Dart file.
-    3.  **Configure platform-specific permissions (if deploying to Android or macOS)**.
-        *   For Android, add the Internet permission to your `AndroidManifest.xml` file: `<uses-permission android:name="android.permission.INTERNET" />`.
-        *   For macOS, include the network client entitlement in `macos/Runner/DebugProfile.entitlements` and `macos/Runner/Release.entitlements` files: `<key>com.apple.security.network.client</key><true/>`.
-    4.  **Make a network request**.
-        *   The `http` package provides methods for GET, POST, PUT, and DELETE operations.
-        *   For example, to make a GET request, use `http.get(Uri.parse('your_url'))`.
-        *   To make a POST request, use `http.post()`.
-        *   To make a PUT request, use `http.put()`.
-        *   You can add authorization headers to your requests using the `headers` parameter. For example: `headers: {HttpHeaders.authorizationHeader: 'Basic your_api_token_here'}`.
-        *   For POST requests, you might need to set `Content-Type` headers and encode the body as JSON.
-    5.  **Handle the response**.
-        *   The `http.Response` object contains the server's response.
-        *   Check the `statusCode` of the response to determine success or failure (e.g., `200 OK` for success, `201 CREATED` for a successful POST).
-        *   Parse the JSON response if applicable.
-        *   Convert the response into a custom Dart object.
-        *   Handle errors by throwing exceptions, especially for non-success status codes, to prevent indefinite loading indicators.
-    6.  **Display the data with Flutter**.
-        *   Use widgets like `FutureBuilder` to display data fetched asynchronously and handle loading and error states.
-        *   For long-running tasks, consider showing a `ProgressIndicator` widget.
-        *   For expensive computations like JSON parsing, perform them in a separate Isolate to avoid UI jank.
+    1.  **Set up the package and platform access**.
+        *   Run `flutter pub add http` and import it as `import 'package:http/http.dart' as http;`.
+        *   Android: add `<uses-permission android:name="android.permission.INTERNET" />` to `android/app/src/main/AndroidManifest.xml`.
+        *   macOS: add `<key>com.apple.security.network.client</key><true/>` to both `macos/Runner/DebugProfile.entitlements` and `macos/Runner/Release.entitlements`. Without it, requests fail with `SocketException ... Operation not permitted`.
+        *   Use `https` URLs. Android 9 (API 28) and later block cleartext `http` by default.
+    2.  **Put HTTP calls in one service class that receives an `http.Client`**.
+        *   Write one stateless class per API. Each method wraps one endpoint and returns a typed Dart object.
+        *   Pass the `http.Client` in through the constructor. Do not call the top-level `http.get()` or `http.post()` functions: they are hard to replace in tests.
+        *   Create one `http.Client()` (and API service) inside a stateful app root widget's `initState()` and call `close()` in `dispose()`. Do not construct an undisposed `http.Client()` or API service in `main()` and pass it into `runApp()`, which leaks sockets and triggers undisposed-instance lints.
+        *   Views and view models call a repository or the service. They do not build requests or read `http.Response`.
+    3.  **Build the request**.
+        *   Build the address with `Uri.https(host, path, queryParameters)` so that special characters are encoded.
+        *   For a JSON body, set `Content-Type: application/json` and send `jsonEncode(...)`. Do not pass a `Map` as `body`: it is sent as form fields, not JSON.
+        *   Send `Accept: application/json` and the `Authorization` header the API expects.
+        *   Use the method the API documents: POST to create, PUT or PATCH to change, DELETE to remove.
+    4.  **Put a time limit on every request**.
+        *   `package:http` does not time out a request for you.
+        *   Create an `http.AbortableRequest` (http 1.5.0 or later) with an `abortTrigger` future that completes when the time limit passes, send it with `client.send(request)`, and read it with `http.Response.fromStream(...)`. The shortcut methods such as `client.get()` cannot be aborted.
+        *   An aborted request fails with `http.RequestAbortedException`.
+        *   Do not rely on `Future.timeout()` alone. It stops waiting, but the request keeps running.
+        *   Use the same `abortTrigger` to cancel a request when the user leaves the screen.
+    5.  **Check the response before using it**.
+        *   Check `statusCode` first. Treat only the success codes the API documents (normally 2xx) as success. Do not decode an error body as if it were data.
+        *   Decode with `jsonDecode(utf8.decode(response.bodyBytes))`. `response.body` falls back to Latin-1 when the server sends no charset and the type is not `application/json`.
+        *   Do not decode an empty body, for example after a 204 reply to a DELETE.
+        *   Check the JSON shape in `fromJson` with a pattern and throw `FormatException` when it does not match.
+    6.  **Report every failure as an exception with a clear type. Never return `null`**.
+        *   Four things can go wrong: no response (`http.ClientException`), time limit reached (`http.RequestAbortedException`, a subtype of `ClientException`, so catch it first), an error status code, and a body that is not the expected JSON (`FormatException`).
+        *   Convert them to the app's own exception types in the service, and keep the status code.
+        *   Catch with `on` clauses for these types. Do not use a bare `catch`, and do not catch `Error`.
+        *   If the project already uses a `Result` type, return `Result.error(...)` from the service instead of throwing.
+    7.  **Retry only requests that are safe to repeat**.
+        *   Wrap the client in `RetryClient` from `package:http/retry.dart`. By default it retries only a 503 reply, up to 3 times, waiting 500 ms and then 1.5 times longer each time. It retries thrown errors only if you pass `whenError`.
+        *   Retry GET requests on 502, 503, 504, and `http.ClientException`. Do not retry a POST automatically: the server may have stored the first one.
+        *   Keep retry rules in the data layer (service or repository), not in widgets.
+    8.  **Poll with a limit**.
+        *   Poll from the repository or service, not from `build()`.
+        *   Wait between polls, stop when the result is final, and stop after a fixed number of attempts with a timeout error.
+        *   Stop polling when the screen that needs the result is closed.
+    9.  **Show loading, error, and data states in the UI**.
+        *   Start a request from a view model or from `initState()`. Never start it in `build()`.
+        *   While a submit is running, disable the button so the request is not sent twice.
+        *   In the view model, catch `on Exception`, keep the error as state, and show a message with a way to try again. An uncaught exception from a button callback is not shown to the user.
+        *   With `FutureBuilder`, handle `snapshot.hasData`, `snapshot.hasError`, and the loading case.
+        *   Only for very large JSON, parse in a background isolate with `compute()` and a top-level function.
+    10. **Test without a real server**.
+        *   Pass `MockClient` from `package:http/testing.dart` to the service.
+        *   Test a success, an error status code, a thrown `http.ClientException`, a timeout, and a body with the wrong shape.
+        *   Run `flutter analyze` and `flutter test`, and fix what they report.
+    11. **Link to the tested worked examples**:
+        *   Link to `examples/reading_api.dart` and `examples/reading_api_test.dart` for the full tested service (sensor reading submit/poll API) and `MockClient` tests, and keep `SKILL.md` focused on concise snippets and rules.
   resources:
-    - https://docs.flutter.dev/cookbook/networking/authenticated-requests
-    - https://docs.flutter.dev/cookbook/networking/background-parsing
-    - https://docs.flutter.dev/cookbook/networking/delete-data
+    - https://pub.dev/packages/http
+    - https://pub.dev/packages/http/changelog
+    - https://pub.dev/documentation/http/latest/http/Client-class.html
+    - https://pub.dev/documentation/http/latest/http/Client/post.html
+    - https://pub.dev/documentation/http/latest/http/Client/close.html
+    - https://pub.dev/documentation/http/latest/http/ClientException-class.html
+    - https://pub.dev/documentation/http/latest/http/AbortableRequest-class.html
+    - https://pub.dev/documentation/http/latest/http/Abortable/abortTrigger.html
+    - https://pub.dev/documentation/http/latest/http/Response/body.html
+    - https://pub.dev/documentation/http/latest/retry/RetryClient/RetryClient.html
+    - https://pub.dev/documentation/http/latest/testing/MockClient-class.html
     - https://docs.flutter.dev/cookbook/networking/fetch-data
     - https://docs.flutter.dev/cookbook/networking/send-data
     - https://docs.flutter.dev/cookbook/networking/update-data
-    - https://docs.flutter.dev/get-started/fundamentals/networking
+    - https://docs.flutter.dev/cookbook/networking/delete-data
+    - https://docs.flutter.dev/cookbook/networking/authenticated-requests
+    - https://docs.flutter.dev/cookbook/networking/background-parsing
+    - https://docs.flutter.dev/cookbook/testing/unit/mocking
+    - https://docs.flutter.dev/learn/pathway/tutorial/http-requests
+    - https://docs.flutter.dev/data-and-backend/networking
+    - https://docs.flutter.dev/platform-integration/macos/building
+    - https://docs.flutter.dev/app-architecture/guide
+    - https://docs.flutter.dev/app-architecture/case-study/data-layer
+    - https://docs.flutter.dev/app-architecture/design-patterns/result
+    - https://docs.flutter.dev/app-architecture/design-patterns/command
+    - https://docs.flutter.dev/testing/errors
+    - https://dart.dev/effective-dart/usage
+    - https://dart.dev/language/error-handling
+    - https://dart.dev/tutorials/server/fetch-data
+    - ../skills/flutter-use-http-package/examples/reading_api.dart
+    - ../skills/flutter-use-http-package/examples/reading_api_test.dart
+  files:
+    - path: examples/reading_api.dart
+      description: Tested REST API service using AbortableRequest timeouts, RetryClient for safe methods, and sealed ApiException types.
+    - path: examples/reading_api_test.dart
+      description: MockClient unit tests covering non-retried POST errors and abortable request timeouts.
 - name: flutter-implement-json-serialization
   description: Create model classes with `fromJson` and `toJson` methods using
     `dart:convert`. Use when manually mapping JSON keys to class properties for
