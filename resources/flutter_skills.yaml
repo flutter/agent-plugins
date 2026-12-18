@@ -305,12 +305,26 @@
         *   To handle scrolling, the `WidgetTester` class provides the `scrollUntilVisible()` method, which scrolls until a specific widget is visible. This is useful when the height of items in a list can vary.
     8.  **Rebuild the widget tree after interactions**. Since Flutter doesn't automatically rebuild widgets in the test environment after user interactions update the app's state, you need to call `pump()` or `pumpAndSettle()` methods provided by the `WidgetTester` to ensure the widget tree is rebuilt.
     9.  **Run the tests**. Execute the tests using the command `flutter test test/widget_test.dart` from the root of your project.
+    10. **Choose finders that keep working when the UI changes**. Add a section on finder choice and replace the existing example's bare type finders with finders chosen by these rules:
+        *   Identify a widget by what it is, not by where it happens to sit in the tree. Prefer what the user perceives (`find.text`, `find.widgetWithText`, `find.byTooltip`, `find.bySemanticsLabel`), then a `Key` the app assigns (`find.byKey`), and only then the widget type.
+        *   `find.byType` and `find.byIcon` are only safe when the screen can never show a second match. `tester.tap` and the other interaction methods need exactly one match.
+        *   For repeated UI (list rows, cards, a button on every item), find the one row by its unique content first and then search inside it: `find.descendant(of: row, matching: find.byIcon(Icons.add))`. Use `find.ancestor` to go from a unique child up to its container. Alternatively give each row a key derived from the item's id, such as `ValueKey('cart-item-${item.id}')`.
+        *   Do not pick a match by position with `.first`, `.last`, or `.at(index)`. Such a test passes today and then breaks, or silently acts on the wrong widget, when the order or the content changes. When a finder matches several widgets, narrow it instead.
+        *   Scope finders to the surface under test. A dialog, sheet, or pushed page does not remove the page behind it from the tree, so search inside the dialog: `find.descendant(of: find.byType(AlertDialog), matching: find.text('Remove'))`.
+        *   Assert exact counts (`findsOneWidget`, `findsNWidgets(n)`, `findsNothing`) instead of `findsWidgets` when the number matters.
+        *   When the app offers no stable handle, add one in the app: a semantics label or tooltip where it also helps accessibility, otherwise a `Key`. Share key constants between the app and the tests instead of repeating strings.
+    11. **Test the states and prove the test can fail**:
+        *   Cover the loading, empty, and error states and the retry path, not only the success path. Inject fakes for the network, storage, and clock so each state can be produced on demand.
+        *   Assert the outcome a user would see (specific text, values, enabled state), not only that no exception was thrown.
+        *   Check that each test fails when the behavior it covers is broken, for example by temporarily breaking the code.
+    12. **Pump widgets the way the app builds them**. Wrap the widget under test in the app's own `MaterialApp`, theme, localization, and state providers through a shared helper, instead of building a `MaterialApp` inside the widget under test.
 
     A widget test (also known as a component test in other UI frameworks) aims to verify that a single widget's UI looks and interacts as expected. It involves multiple classes and requires a test environment that provides the appropriate widget lifecycle context. Widget tests are more comprehensive than unit tests because the widget being tested can receive user actions, perform layout, and instantiate child widgets. However, like unit tests, the widget test environment is a simpler implementation than a full UI system.
   resources:
     - https://docs.flutter.dev/app-architecture/case-study/testing
     - https://docs.flutter.dev/cookbook/testing/integration/introduction
     - https://docs.flutter.dev/cookbook/testing/unit/introduction
+    - https://docs.flutter.dev/cookbook/testing/widget/finders
     - https://docs.flutter.dev/cookbook/testing/widget/introduction
     - https://docs.flutter.dev/cookbook/testing/widget/orientation
     - https://docs.flutter.dev/cookbook/testing/widget/scrolling
@@ -321,6 +335,13 @@
     - https://docs.flutter.dev/testing/integration-tests
     - https://docs.flutter.dev/testing/overview
     - https://docs.flutter.dev/testing/testing-plugins
+    - https://api.flutter.dev/flutter/flutter_test/CommonFinders-class.html
+    - https://api.flutter.dev/flutter/flutter_test/CommonFinders/descendant.html
+    - https://api.flutter.dev/flutter/flutter_test/CommonFinders/ancestor.html
+    - https://api.flutter.dev/flutter/flutter_test/CommonFinders/widgetWithText.html
+    - https://api.flutter.dev/flutter/flutter_test/CommonFinders/bySemanticsLabel.html
+    - https://api.flutter.dev/flutter/flutter_test/CommonFinders/byTooltip.html
+    - https://api.flutter.dev/flutter/flutter_test/WidgetController/tap.html
 - name: flutter-setup-localization
   description: Add `flutter_localizations` and `intl` dependencies, enable
     "generate true" in `pubspec.yaml`, and create an `l10n.yaml` configuration
