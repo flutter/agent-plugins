@@ -243,6 +243,8 @@
         *   Create a `GoRouter` object that defines your application's routes. This object will handle routing, including paths like '/' and '/details'.
         *   Set up your `main` function to run `MaterialApp.router` and provide it with the `routerConfig` property, which should be your `GoRouter` object.
         *   For example, you can define routes within the `GoRouter` object using `GoRoute` for different paths and their corresponding builders.
+        *   Explain when to use `go` versus `push`: use `go` when replacing the navigation stack to match a target URL (tabs, opening a nested child route from its parent, deep links, returning home), and use `push` when Back must return to a non-parent screen (for example opening a detail screen from Search). Note that in `go_router` 8+, `push()` does not update the browser address bar by default, so set `GoRouter.optionURLReflectsImperativeAPIs = true;` when pushed routes need shareable or copyable web URLs.
+        *   Resolve detail screens from URL parameters rather than requiring `extra` alone (so cold deep links and web reloads work), handle missing IDs cleanly with a recovery path, and own `GoRouter` in a `State` field (calling `dispose()` in `dispose()`) or a provider instead of recreating it in `build()` or leaving it as an unmanaged top-level global.
         *   Routing packages like `go_router` are declarative, meaning they will consistently display the same screen(s) when a deep link is received.
 
     4.  **Configure deep linking for specific platforms (if needed)**:
@@ -251,7 +253,7 @@
             *   If using third-party plugins for deep links (e.g., `app_links`), you should opt out of Flutter's default deep link handler by setting `FlutterDeepLinkingEnabled` to `NO` in `Info.plist`.
             *   Add associated domains by launching Xcode, selecting the top-level Runner, clicking the Runner target, and then "Signing & Capabilities". Add a new capability for "Associated Domains" and enter `applinks:<web domain>`.
             *   Open `ios/Runner/Runner.entitlements` and add the associated domain inside the `<dict>` tag.
-            *   Host an `apple-app-site-association` file in your web domain, which tells the mobile browser to open your iOS app instead of the browser. This file requires your app's `appID`, formatted as `<team id>.<bundle id>`.
+            *   Host an `apple-app-site-association` file in your web domain, which tells the mobile browser to open your iOS app instead of the browser. Use the modern `appIDs` (`<team id>.<bundle id>`) and `components` format, and never mix legacy `appID`/`paths` keys with `appIDs`/`components` in the same entry.
         *   **For Android:**
             *   Web apps read the deep link path from the URL fragment by default, using the pattern `/#/path/to/app/screen`, but this can be changed by configuring the URL strategy.
             *   To configure your Android application to handle deep links, refer to the deep linking documentation.
